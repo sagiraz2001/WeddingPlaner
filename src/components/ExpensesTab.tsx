@@ -1,0 +1,497 @@
+import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Building2,
+  PieChart as PieChartIcon,
+  Plus,
+  Trash2,
+  ArrowLeftRight,
+} from 'lucide-react';
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
+import { CATEGORY_COLORS, EXPENSE_CATEGORIES } from '../data/defaults';
+import {
+  ComputedMetrics,
+  ExpenseCategory,
+  ExpenseItem,
+  VendorItem,
+  VenueParams,
+} from '../types';
+import { formatILS, getExpenseRowTotal } from '../utils/calculations';
+import { DualInput } from './DualInput';
+
+interface ExpensesTabProps {
+  venue: VenueParams;
+  totalGuests: number;
+  expenses: ExpenseItem[];
+  vendors: VendorItem[];
+  metrics: ComputedMetrics;
+  onVenueChange: (venue: VenueParams) => void;
+  onExpensesChange: (expenses: ExpenseItem[]) => void;
+}
+
+export const ExpensesTab: React.FC<ExpensesTabProps> = ({
+  venue,
+  totalGuests,
+  expenses,
+  vendors,
+  metrics,
+  onVenueChange,
+  onExpensesChange,
+}) => {
+  const [selectedCategory, setSelectedCategory] = useState<ExpenseCategory | 'הכל'>('הכל');
+
+  // Compute vendor totals mapped by expenseItemId for diff indicator
+  const vendorTotalsByExpenseId = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const v of vendors) {
+      if (v.expenseItemId) {
+        map[v.expenseItemId] = (map[v.expenseItemId] || 0) + v.agreedPrice;
+      }
+    }
+    return map;
+  }, [vendors]);
+
+  const filteredExpenses = useMemo(() => {
+    if (selectedCategory === 'הכל') return expenses;
+    return expenses.filter((e) => e.category === selectedCategory);
+  }, [expenses, selectedCategory]);
+
+  const categoryChartData = useMemo(() => {
+    const sums: Record<ExpenseCategory, number> = {
+      'אולם ואוכל': 0,
+      'מוזיקה וצילום': 0,
+      'לבוש ויופי': 0,
+      'דת ורבנות': 0,
+      'לוגיסטיקה ושונות': 0,
+    };
+
+    for (const item of expenses) {
+      const total = getExpenseRowTotal(item, metrics.effectivePlates, venue.pricePerPlate);
+      sums[item.category] = (sums[item.category] || 0) + total;
+    }
+
+    return EXPENSE_CATEGORIES.map((cat) => ({
+      name: cat,
+      value: Math.round(sums[cat]),
+      color: CATEGORY_COLORS[cat],
+      percent: metrics.totalExpenses > 0 ? (sums[cat] / metrics.totalExpenses) * 100 : 0,
+    })).filter((d) => d.value > 0);
+  }, [expenses, metrics.effectivePlates, metrics.totalExpenses, venue.pricePerPlate]);
+
+  const updateExpense = (id: string, patch: Partial<ExpenseItem>) => {
+    onExpensesChange(
+      expenses.map((item) => (item.id === id ? { ...item, ...patch } : item))
+    );
+  };
+
+  const addExpense = () => {
+    const newItem: ExpenseItem = {
+      id: `exp-${Date.now()}`,
+      name: 'הוצאה חדשה',
+      category: selectedCategory === 'הכל' ? 'לוגיסטיקה ושונות' : selectedCategory,
+      quantity: 1,
+      unitPrice: 0,
+      active: true,
+    };
+    onExpensesChange([...expenses, newItem]);
+  };
+
+  const deleteExpense = (id: string) => {
+    onExpensesChange(expenses.filter((item) => item.id !== id));
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Special Highlighted Top Card: Venue / Catering */}
+      <div className="rounded-2xl border-2 border-[#B8956A]/35 bg-gradient-to-br from-[#FDFBF7] to-white p-5 sm:p-6 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#EFECE5] pb-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#B8956A]/15 text-[#8C6D46]">
+              <Building2 className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
+                אולם ואוכל (מחשבון מנות דינמי)
+              </h2>
+              <p className="text-xs text-slate-500">
+                מתעדכן אוטומטית לפי מספר המוזמנים בסימולטור והתחייבות המינימום באולם
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-white border border-[#E8E4DC] px-4 py-2.5 text-left shadow-2xs">
+            <div className="text-[11px] font-medium text-slate-500">
+              {metrics.effectivePlates.toLocaleString('he-IL')} מנות ×{' '}
+              {formatILS(venue.pricePerPlate)}
+            </div>
+            <div className="text-xl font-extrabold text-[#8C6D46]">
+              {formatILS(metrics.venueTotal)}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-6">
+          <DualInput
+            label="מחיר למנה"
+            subtitle="כולל מע״מ (או לפי הסכם האולם)"
+            value={venue.pricePerPlate}
+            onChange={(val) => onVenueChange({ ...venue, pricePerPlate: val })}
+            min={150}
+            max={600}
+            step={5}
+            unit="₪"
+          />
+
+          <DualInput
+            label="התחייבות מינימום מנות באולם"
+            subtitle="כמות המינימום שעליה התחייבתם בחוזה"
+            value={venue.minVenueGuests}
+            onChange={(val) => onVenueChange({ ...venue, minVenueGuests: val })}
+            min={50}
+            max={600}
+            step={5}
+            unit="מנות"
+            accentColor="sage"
+          />
+        </div>
+
+        {metrics.isUnderMinGuests && (
+          <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-amber-300/80 bg-amber-50 px-4 py-3 text-xs sm:text-sm font-semibold text-amber-900">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+            <span>
+              שימו לב: משלמים על{' '}
+              <strong>{venue.minVenueGuests.toLocaleString('he-IL')}</strong> מנות
+              מינימום למרות שיש{' '}
+              <strong>{totalGuests.toLocaleString('he-IL')}</strong> אורחים (פער של{' '}
+              {(venue.minVenueGuests - totalGuests).toLocaleString('he-IL')} מנות /{' '}
+              {formatILS((venue.minVenueGuests - totalGuests) * venue.pricePerPlate)}).
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Category Filter Bar + Add Button */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 no-print">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(['הכל', ...EXPENSE_CATEGORIES] as const).map((cat) => {
+            const active = selectedCategory === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                  active
+                    ? 'bg-slate-800 text-white shadow-xs'
+                    : 'bg-white border border-[#E8E4DC] text-slate-600 hover:border-[#B8956A] hover:text-slate-900'
+                }`}
+              >
+                {cat}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={addExpense}
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#B8956A] px-4 py-2 text-xs font-bold text-white shadow-xs transition-all hover:bg-[#9E7C53] cursor-pointer"
+        >
+          <Plus className="h-4 w-4" />
+          הוסף הוצאה חדשה
+        </button>
+      </div>
+
+      {/* Expenses Table */}
+      <div className="rounded-2xl border border-[#E8E4DC] bg-white shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-right border-collapse">
+            <thead>
+              <tr className="border-b border-[#EFECE5] bg-[#FAF9F6] text-xs font-bold text-slate-500">
+                <th className="py-3.5 px-3 text-center w-12">פעיל</th>
+                <th className="py-3.5 px-3 min-w-[200px]">תיאור שירות</th>
+                <th className="py-3.5 px-3 min-w-[140px]">קטגוריה</th>
+                <th className="py-3.5 px-3 w-24 text-center">כמות</th>
+                <th className="py-3.5 px-3 w-36 text-center">מחיר ליחידה (₪)</th>
+                <th className="py-3.5 px-3 w-28 text-left">עלות לאורח</th>
+                <th className="py-3.5 px-3 w-32 text-left">סה״כ</th>
+                <th className="py-3.5 px-3 w-12 text-center no-print"></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-sm">
+              {filteredExpenses.map((item) => {
+                const isVenue = Boolean(item.isVenue);
+                const qty = isVenue ? metrics.effectivePlates : item.quantity;
+                const unitPrice = isVenue ? venue.pricePerPlate : item.unitPrice;
+                const rowTotal = getExpenseRowTotal(
+                  item,
+                  metrics.effectivePlates,
+                  venue.pricePerPlate
+                );
+                const perGuest = totalGuests > 0 ? rowTotal / totalGuests : 0;
+                const vendorSum = vendorTotalsByExpenseId[item.id];
+                const hasVendorDiff =
+                  vendorSum !== undefined &&
+                  vendorSum > 0 &&
+                  Math.round(vendorSum) !== Math.round(rowTotal);
+
+                return (
+                  <tr
+                    key={item.id}
+                    className={`transition-colors ${
+                      !item.active
+                        ? 'bg-slate-50/70 opacity-55'
+                        : isVenue
+                          ? 'bg-[#FDFBF7]/70'
+                          : 'hover:bg-[#FAF9F6]/60'
+                    }`}
+                  >
+                    {/* Active Checkbox */}
+                    <td className="py-2.5 px-3 text-center">
+                      <input
+                        type="checkbox"
+                        checked={item.active}
+                        onChange={(e) =>
+                          updateExpense(item.id, { active: e.target.checked })
+                        }
+                        aria-label={`הכלל ${item.name}`}
+                        className="h-4 w-4 rounded border-slate-300 accent-[#B8956A] cursor-pointer"
+                      />
+                    </td>
+
+                    {/* Name */}
+                    <td className="py-2.5 px-3">
+                      <div className="flex flex-col gap-1">
+                        {isVenue ? (
+                          <div className="flex items-center gap-2 font-bold text-slate-900">
+                            <span>{item.name}</span>
+                            <span className="rounded-full bg-[#B8956A]/15 px-2 py-0.5 text-[10px] font-semibold text-[#8C6D46]">
+                              מקושר למחשבון אולם
+                            </span>
+                          </div>
+                        ) : (
+                          <input
+                            type="text"
+                            value={item.name}
+                            onChange={(e) =>
+                              updateExpense(item.id, { name: e.target.value })
+                            }
+                            className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 font-medium text-slate-800 hover:border-slate-200 focus:border-[#B8956A] focus:bg-white focus:outline-none"
+                          />
+                        )}
+
+                        {hasVendorDiff && (
+                          <div className="flex items-center gap-1.5 text-[11px] text-amber-700 px-2">
+                            <ArrowLeftRight className="h-3 w-3 shrink-0" />
+                            <span>
+                              במעקב ספקים סגור על {formatILS(vendorSum)}
+                            </span>
+                            {!isVenue && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateExpense(item.id, {
+                                    quantity: 1,
+                                    unitPrice: vendorSum,
+                                  })
+                                }
+                                className="underline font-bold hover:text-amber-900 cursor-pointer no-print"
+                              >
+                                עדכן תקציב
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </td>
+
+                    {/* Category */}
+                    <td className="py-2.5 px-3">
+                      <select
+                        value={item.category}
+                        disabled={isVenue}
+                        onChange={(e) =>
+                          updateExpense(item.id, {
+                            category: e.target.value as ExpenseCategory,
+                          })
+                        }
+                        className="w-full rounded-lg border border-slate-200 bg-[#FAF9F6] px-2 py-1 text-xs font-medium text-slate-700 focus:border-[#B8956A] focus:bg-white focus:outline-none disabled:opacity-70"
+                      >
+                        {EXPENSE_CATEGORIES.map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+
+                    {/* Quantity */}
+                    <td className="py-2.5 px-3 text-center">
+                      {isVenue ? (
+                        <span className="inline-block rounded-lg bg-[#B8956A]/10 px-2.5 py-1 text-xs font-bold text-[#8C6D46]">
+                          {qty}
+                        </span>
+                      ) : (
+                        <input
+                          type="number"
+                          min={0}
+                          value={item.quantity}
+                          onChange={(e) =>
+                            updateExpense(item.id, {
+                              quantity: Math.max(0, Number(e.target.value) || 0),
+                            })
+                          }
+                          className="w-16 rounded-lg border border-slate-200 bg-[#FAF9F6] px-2 py-1 text-center text-xs font-semibold text-slate-800 focus:border-[#B8956A] focus:bg-white focus:outline-none"
+                        />
+                      )}
+                    </td>
+
+                    {/* Unit Price */}
+                    <td className="py-2.5 px-3 text-center">
+                      {isVenue ? (
+                        <span className="text-xs font-bold text-slate-700">
+                          {formatILS(unitPrice)}
+                        </span>
+                      ) : (
+                        <input
+                          type="number"
+                          min={0}
+                          step={50}
+                          value={item.unitPrice}
+                          onChange={(e) =>
+                            updateExpense(item.id, {
+                              unitPrice: Math.max(0, Number(e.target.value) || 0),
+                            })
+                          }
+                          className="w-28 rounded-lg border border-slate-200 bg-[#FAF9F6] px-2.5 py-1 text-center text-xs font-bold text-slate-800 focus:border-[#B8956A] focus:bg-white focus:outline-none"
+                        />
+                      )}
+                    </td>
+
+                    {/* Cost per guest */}
+                    <td className="py-2.5 px-3 text-left text-xs font-medium text-slate-500 whitespace-nowrap">
+                      {formatILS(perGuest)}
+                    </td>
+
+                    {/* Row Total */}
+                    <td className="py-2.5 px-3 text-left text-sm font-bold text-slate-900 whitespace-nowrap">
+                      {formatILS(rowTotal)}
+                    </td>
+
+                    {/* Delete */}
+                    <td className="py-2.5 px-3 text-center no-print">
+                      {!isVenue && (
+                        <button
+                          type="button"
+                          onClick={() => deleteExpense(item.id)}
+                          title="מחיקת סעיף"
+                          className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+
+            {/* Footer Totals Row */}
+            <tfoot>
+              <tr className="border-t-2 border-[#E8E4DC] bg-[#FAF9F6] font-extrabold text-slate-900">
+                <td colSpan={5} className="py-3.5 px-4 text-sm">
+                  סה״כ הוצאות פעילות{' '}
+                  {selectedCategory !== 'הכל' && (
+                    <span className="text-xs font-medium text-slate-500">
+                      (סיכום כללי לכל הקטגוריות)
+                    </span>
+                  )}
+                </td>
+                <td className="py-3.5 px-3 text-left text-xs sm:text-sm text-[#8C6D46] whitespace-nowrap">
+                  <div>{formatILS(metrics.avgCostPerGuest)}</div>
+                  <div className="text-[10px] font-medium text-slate-400">
+                    עלות לאורח
+                  </div>
+                </td>
+                <td className="py-3.5 px-3 text-left text-base text-slate-900 whitespace-nowrap">
+                  {formatILS(metrics.totalExpenses)}
+                </td>
+                <td className="no-print"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      {/* Category Donut Chart + Breakdown */}
+      <div className="rounded-2xl border border-[#E8E4DC] bg-white p-5 sm:p-6 shadow-xs print-break-inside-avoid">
+        <div className="flex items-center gap-2 mb-4">
+          <PieChartIcon className="h-4 w-4 text-[#B8956A]" />
+          <h3 className="text-base font-bold text-slate-900">
+            התפלגות תקציב לפי קטגוריות
+          </h3>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+          <div className="md:col-span-5 h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={categoryChartData}
+                  dataKey="value"
+                  nameKey="name"
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={62}
+                  outerRadius={96}
+                  paddingAngle={2.5}
+                >
+                  {categoryChartData.map((entry) => (
+                    <Cell key={entry.name} fill={entry.color} stroke="#FFFFFF" strokeWidth={2} />
+                  ))}
+                </Pie>
+                <Tooltip
+                  formatter={(value: number) => [formatILS(value), 'סכום']}
+                  contentStyle={{
+                    borderRadius: '12px',
+                    border: '1px solid #E8E4DC',
+                    fontFamily: 'Heebo, sans-serif',
+                    fontSize: '12px',
+                    direction: 'rtl',
+                  }}
+                />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+
+          <div className="md:col-span-7 space-y-2.5">
+            {categoryChartData.map((cat) => (
+              <div
+                key={cat.name}
+                className="flex items-center justify-between rounded-xl border border-[#EFECE5] bg-[#FAF9F6] px-4 py-2.5"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className="h-3 w-3 rounded-full shrink-0"
+                    style={{ backgroundColor: cat.color }}
+                  />
+                  <span className="text-sm font-semibold text-slate-800">
+                    {cat.name}
+                  </span>
+                </div>
+                <div className="flex items-center gap-4">
+                  <span className="text-xs font-semibold text-slate-500">
+                    {cat.percent.toFixed(1)}%
+                  </span>
+                  <span className="text-sm font-extrabold text-slate-900 min-w-[90px] text-left">
+                    {formatILS(cat.value)}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
