@@ -134,7 +134,10 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-[#E8E4DC] bg-white p-6 shadow-2xl"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cloud-modal-title"
+        className="w-full max-w-md rounded-3xl border border-[#E8E4DC] bg-white p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
@@ -150,7 +153,10 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
               )}
             </div>
             <div>
-              <h2 className="text-base font-extrabold text-slate-900">
+              <h2
+                id="cloud-modal-title"
+                className="text-base font-extrabold text-slate-900"
+              >
                 {createdSession
                   ? 'התקציב מסונכרן בענן!'
                   : mode === 'create'

@@ -145,6 +145,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
           <DualInput
             label="התחייבות מינימום מנות באולם"
             subtitle="כמות המינימום שעליה התחייבתם בחוזה"
+            tooltip="מספר המנות המינימלי שעליו התחייבתם בחוזה מול האולם. גם אם יגיעו פחות אורחים בפועל, התשלום לאולם יחושב לפי כמות המינימום."
             value={venue.minVenueGuests}
             onChange={(val) => onVenueChange({ ...venue, minVenueGuests: val })}
             min={50}
@@ -219,7 +220,27 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
-              {filteredExpenses.map((item) => {
+              {filteredExpenses.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-12 px-4 text-center">
+                    <div className="text-sm font-bold text-slate-700">
+                      אין עדיין הוצאות בקטגוריה &quot;{selectedCategory}&quot;
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500">
+                      אפשר להוסיף סעיף חדש בקליק אחד או לעבור לתצוגת &quot;הכל&quot;
+                    </p>
+                    <button
+                      type="button"
+                      onClick={addExpense}
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#B8956A] px-4 py-2 text-xs font-bold text-white hover:bg-[#9E7C53] cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      הוסף הוצאה לקטגוריה זו
+                    </button>
+                  </td>
+                </tr>
+              ) : (
+                filteredExpenses.map((item) => {
                 const isVenue = Boolean(item.isVenue);
                 const qty = isVenue ? metrics.effectivePlates : item.quantity;
                 const unitPrice = isVenue ? venue.pricePerPlate : item.unitPrice;
@@ -385,6 +406,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
                           type="button"
                           onClick={() => deleteExpense(item.id)}
                           title="מחיקת סעיף"
+                          aria-label={`מחיקת סעיף ${item.name}`}
                           className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -393,7 +415,8 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
                     </td>
                   </tr>
                 );
-              })}
+              })
+              )}
             </tbody>
 
             {/* Footer Totals Row */}

@@ -17,6 +17,7 @@ import {
   VendorStatus,
 } from '../types';
 import { formatILS } from '../utils/calculations';
+import { InfoTooltip } from './InfoTooltip';
 
 interface VendorsTabProps {
   vendors: VendorItem[];
@@ -185,9 +186,15 @@ export const VendorsTab: React.FC<VendorsTabProps> = ({
 
         <div className="rounded-2xl border-2 border-[#B8956A]/45 bg-gradient-to-br from-[#FDFBF7] to-white p-4 sm:p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#8C6D46]">
-              נדרש לתשלום ביום האירוע
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-bold text-[#8C6D46]">
+                נדרש לתשלום ביום האירוע
+              </span>
+              <InfoTooltip
+                label="מהו תשלום ביום האירוע?"
+                text="סך כל היתרות הפתוחות לספקים שמועד התשלום שלהם מוגדר 'יום האירוע' — כך תדעו בדיוק כמה כסף להכין מראש במזומן, במעטפות או להעברה."
+              />
+            </div>
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#B8956A]/20 text-[#8C6D46]">
               <Banknote className="h-4 w-4" />
             </div>
@@ -274,12 +281,25 @@ export const VendorsTab: React.FC<VendorsTabProps> = ({
             <tbody className="divide-y divide-slate-100 text-sm">
               {filteredVendors.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={9}
-                    className="py-10 text-center text-sm text-slate-400"
-                  >
-                    אין ספקים התואמים לסינון הנוכחי. לחצו על &quot;+ הוסף ספק&quot; כדי
-                    להתחיל.
+                  <td colSpan={9} className="py-12 px-4 text-center">
+                    <div className="text-sm font-bold text-slate-700">
+                      {vendors.length === 0
+                        ? 'רשימת הספקים שלכם עדיין ריקה'
+                        : 'אין ספקים התואמים לסינון שבחרתם'}
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {vendors.length === 0
+                        ? 'הוסיפו את הספק הראשון כדי לעקוב אחרי מקדמות, יתרות ומה צריך לשלם ביום האירוע'
+                        : 'נסו לעבור לסינון "הכל" או הוסיפו ספק חדש לרשימה'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={addVendor}
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#B8956A] px-4 py-2 text-xs font-bold text-white hover:bg-[#9E7C53] cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      {vendors.length === 0 ? 'הוסיפו ספק ראשון' : 'הוסיפו ספק חדש'}
+                    </button>
                   </td>
                 </tr>
               ) : (
@@ -465,6 +485,7 @@ export const VendorsTab: React.FC<VendorsTabProps> = ({
                           type="button"
                           onClick={() => deleteVendor(v.id)}
                           title="מחיקת ספק"
+                          aria-label={`מחיקת ספק ${v.vendorName || v.expenseLabel}`}
                           className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
                         >
                           <Trash2 className="h-4 w-4" />

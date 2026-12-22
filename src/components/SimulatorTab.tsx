@@ -127,7 +127,8 @@ export const SimulatorTab: React.FC<SimulatorTabProps> = ({
           <div className="border-t border-slate-100 pt-5">
             <DualInput
               label="אחוז זוגות מכלל המוזמנים"
-              subtitle="מעוגל למספר זוגי של אורחים (תואם נוסחת EVEN באקסל)"
+              subtitle="מעוגל למספר זוגי של אורחים כך שכל זוג מקבל מעטפה אחת"
+              tooltip="אחוז האורחים שמגיעים בזוגות (ולא כבודדים). המספר מעוגל אוטומטית לזוגי (למשל 164 אורחים = 82 זוגות) לחישוב מדויק של מספר המעטפות."
               value={simulation.couplesRatio}
               onChange={(val) => updateField('couplesRatio', Math.min(100, val))}
               min={0}

@@ -9,6 +9,7 @@ import { CloudModalMode, CloudSyncModal } from './components/CloudSyncModal';
 import { ExpensesTab } from './components/ExpensesTab';
 import { Header } from './components/Header';
 import { KpiSummaryStrip } from './components/KpiSummaryStrip';
+import { OnboardingModal } from './components/OnboardingModal';
 import { SimulatorTab } from './components/SimulatorTab';
 import { VendorsTab } from './components/VendorsTab';
 import { createBlankState, createDefaultState } from './data/defaults';
@@ -33,10 +34,30 @@ import {
 import { isFirebaseConfigured } from './utils/firebase';
 import { loadWeddingState, saveWeddingState } from './utils/storage';
 
+const ONBOARDING_STORAGE_KEY = 'wedding-budget-onboarding-seen-v1';
+
 export function App() {
   const [state, setState] = useState<WeddingState>(() => loadWeddingState());
   const [activeTab, setActiveTab] = useState<ActiveTab>('simulator');
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving'>('saved');
+  const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
+    try {
+      // Do not show onboarding if user arrived via a direct ?code= share link
+      if (getCodeFromUrl()) return false;
+      return localStorage.getItem(ONBOARDING_STORAGE_KEY) !== 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleCloseOnboarding = () => {
+    setShowOnboarding(false);
+    try {
+      localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   // Cloud Sync state
   const [cloudSession, setCloudSession] = useState<CloudSession | null>(() =>
@@ -334,7 +355,11 @@ export function App() {
         onOpenLoadCloud={() => setCloudModalMode('load')}
         onOpenShareCloud={() => setCloudModalMode('share')}
         onDisconnectCloud={handleDisconnectCloud}
+        onOpenOnboarding={() => setShowOnboarding(true)}
       />
+
+      {/* First-time Onboarding & Quick-Start Guide */}
+      <OnboardingModal open={showOnboarding} onClose={handleCloseOnboarding} />
 
       {/* Cloud Sync Modal */}
       <CloudSyncModal
