@@ -43,12 +43,15 @@ export const SmartOnboardingScreen: React.FC<SmartOnboardingScreenProps> = ({
         el.showPicker();
       } else {
         el.focus();
-        el.click();
       }
     } catch {
       el.focus();
     }
   };
+
+  const formattedDate = weddingDate
+    ? weddingDate.split('-').reverse().join('/')
+    : '';
 
   const getValues = (): OnboardingValues => ({
     coupleNames: coupleNames.trim() || 'החתונה שלנו',
@@ -119,22 +122,35 @@ export const SmartOnboardingScreen: React.FC<SmartOnboardingScreenProps> = ({
                   תאריך משוער לחתונה
                 </label>
                 <div
+                  title="לחצו לבחירת או שינוי תאריך החתונה"
                   onClick={openDatePicker}
-                  className="flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 hover:border-[#B8956A]/60 focus-within:border-[#B8956A] focus-within:ring-2 focus-within:ring-[#B8956A]/20 transition-colors cursor-pointer"
+                  className="relative flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 hover:border-[#B8956A] focus-within:border-[#B8956A] focus-within:ring-2 focus-within:ring-[#B8956A]/20 transition-all cursor-pointer select-none"
                 >
                   <Calendar
                     className="h-4 w-4 text-[#B8956A] shrink-0"
                     aria-hidden="true"
                   />
+                  {formattedDate ? (
+                    <span dir="ltr" className="text-base sm:text-sm font-semibold text-slate-800 leading-none">
+                      {formattedDate}
+                    </span>
+                  ) : (
+                    <span className="text-sm font-medium text-slate-400 leading-none">
+                      בחרו תאריך חתונה
+                    </span>
+                  )}
                   <input
                     id="onboarding-wedding-date"
                     ref={dateInputRef}
                     type="date"
                     value={weddingDate}
                     onChange={(e) => setWeddingDate(e.target.value)}
-                    onClick={(e) => e.stopPropagation()}
-                    dir="ltr"
-                    className="wedding-date-input w-full bg-transparent text-base sm:text-sm font-semibold text-slate-800 text-right focus:outline-none cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openDatePicker();
+                    }}
+                    aria-label="תאריך משוער לחתונה"
+                    className="wedding-date-input absolute inset-0 h-full w-full opacity-0 cursor-pointer text-base sm:text-sm"
                   />
                 </div>
               </div>

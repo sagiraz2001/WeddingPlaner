@@ -79,12 +79,15 @@ export const Header: React.FC<HeaderProps> = ({
         el.showPicker();
       } else {
         el.focus();
-        el.click();
       }
     } catch {
       el.focus();
     }
   };
+
+  const formattedDate = weddingDate
+    ? weddingDate.split('-').reverse().join('/')
+    : '';
 
   const daysUntil = getDaysUntilWedding(weddingDate);
 
@@ -210,25 +213,39 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             </div>
 
-            {/* Compact Wedding Date Picker (single calendar icon, dead-center vertically) */}
+            {/* Clear, Clickable Wedding Date Pill (single icon, exact vertical centering, clear label & empty state) */}
             <div
-              title="תאריך החתונה"
+              title="לחצו לבחירת או שינוי תאריך החתונה"
               onClick={openDatePicker}
-              className="inline-flex h-11 sm:h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-[#FAF9F6] px-3 sm:px-2.5 text-xs font-medium text-slate-600 hover:border-[#B8956A]/60 hover:bg-white transition-colors cursor-pointer"
+              className="relative inline-flex h-11 sm:h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-[#FAF9F6] px-3 text-xs font-medium text-slate-600 transition-all hover:border-[#B8956A] hover:bg-white hover:shadow-2xs focus-within:border-[#B8956A] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#B8956A]/20 cursor-pointer select-none"
             >
               <Calendar
                 className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-[#B8956A] shrink-0"
                 aria-hidden="true"
               />
+              {formattedDate ? (
+                <span className="inline-flex items-center gap-1 leading-none whitespace-nowrap">
+                  <span className="text-slate-500 font-medium">תאריך חתונה:</span>
+                  <span dir="ltr" className="font-bold text-slate-800">
+                    {formattedDate}
+                  </span>
+                </span>
+              ) : (
+                <span className="font-semibold text-[#84643E] leading-none whitespace-nowrap">
+                  בחרו תאריך חתונה
+                </span>
+              )}
               <input
                 ref={dateInputRef}
                 type="date"
                 value={weddingDate}
                 onChange={(e) => onWeddingDateChange(e.target.value)}
-                onClick={(e) => e.stopPropagation()}
-                aria-label="תאריך החתונה"
-                dir="ltr"
-                className="wedding-date-input h-full w-[126px] sm:w-[96px] bg-transparent text-base sm:text-xs font-semibold text-slate-800 leading-none text-center focus:outline-none cursor-pointer"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openDatePicker();
+                }}
+                aria-label="תאריך חתונה"
+                className="wedding-date-input absolute inset-0 h-full w-full opacity-0 cursor-pointer text-base sm:text-xs"
               />
             </div>
           </div>
