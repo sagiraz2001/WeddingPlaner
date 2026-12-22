@@ -406,7 +406,7 @@ export function App() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                  className={`flex min-h-[48px] sm:min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-2 sm:px-3 py-2.5 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                     active
                       ? 'bg-[#2C3531] text-white shadow-sm'
                       : 'text-slate-600 hover:bg-[#FAF9F6] hover:text-slate-900'

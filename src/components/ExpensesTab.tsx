@@ -173,7 +173,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
 
       {/* Category Filter Bar + Add Button */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 no-print">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           {(['הכל', ...EXPENSE_CATEGORIES] as const).map((cat) => {
             const active = selectedCategory === cat;
             return (
@@ -181,7 +181,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                className={`min-h-[40px] sm:min-h-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                   active
                     ? 'bg-slate-800 text-white shadow-xs'
                     : 'bg-white border border-[#E8E4DC] text-slate-600 hover:border-[#B8956A] hover:text-slate-900'
@@ -196,15 +196,243 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
         <button
           type="button"
           onClick={addExpense}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#B8956A] px-4 py-2 text-xs font-bold text-white shadow-xs transition-all hover:bg-[#9E7C53] cursor-pointer"
+          className="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 rounded-xl bg-[#B8956A] px-4 py-2.5 sm:py-2 text-xs font-bold text-white shadow-xs transition-all hover:bg-[#9E7C53] cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           הוסף הוצאה חדשה
         </button>
       </div>
 
-      {/* Expenses Table */}
-      <div className="rounded-2xl border border-[#E8E4DC] bg-white shadow-xs overflow-hidden">
+      {/* Mobile Expense Cards (shown on < md screens for effortless iPhone UX) */}
+      <div className="md:hidden space-y-3 no-print">
+        {filteredExpenses.length === 0 ? (
+          <div className="rounded-2xl border border-[#E8E4DC] bg-white p-8 text-center">
+            <div className="text-sm font-bold text-slate-700">
+              אין עדיין הוצאות בקטגוריה &quot;{selectedCategory}&quot;
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              אפשר להוסיף סעיף חדש בקליק אחד או לעבור לתצוגת &quot;הכל&quot;
+            </p>
+            <button
+              type="button"
+              onClick={addExpense}
+              className="mt-4 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#B8956A] px-4 py-2 text-xs font-bold text-white hover:bg-[#9E7C53] cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              הוסף הוצאה לקטגוריה זו
+            </button>
+          </div>
+        ) : (
+          filteredExpenses.map((item) => {
+            const isVenue = Boolean(item.isVenue);
+            const qty = isVenue ? metrics.effectivePlates : item.quantity;
+            const unitPrice = isVenue ? venue.pricePerPlate : item.unitPrice;
+            const rowTotal = getExpenseRowTotal(
+              item,
+              metrics.effectivePlates,
+              venue.pricePerPlate
+            );
+            const perGuest = totalGuests > 0 ? rowTotal / totalGuests : 0;
+            const vendorSum = vendorTotalsByExpenseId[item.id];
+            const hasVendorDiff =
+              vendorSum !== undefined &&
+              vendorSum > 0 &&
+              Math.round(vendorSum) !== Math.round(rowTotal);
+
+            return (
+              <div
+                key={`mobile-${item.id}`}
+                className={`rounded-2xl border p-4 shadow-xs space-y-3 transition-opacity ${
+                  !item.active
+                    ? 'border-slate-200 bg-slate-50/80 opacity-60'
+                    : isVenue
+                      ? 'border-[#B8956A]/40 bg-[#FDFBF7]'
+                      : 'border-[#E8E4DC] bg-white'
+                }`}
+              >
+                {/* Top row: Checkbox + Name + Delete */}
+                <div className="flex items-center gap-2">
+                  <label className="inline-flex h-11 w-11 -mr-2 shrink-0 items-center justify-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={item.active}
+                      onChange={(e) =>
+                        updateExpense(item.id, { active: e.target.checked })
+                      }
+                      aria-label={`הכלל ${item.name}`}
+                      className="h-5 w-5 rounded border-slate-300 accent-[#B8956A] cursor-pointer"
+                    />
+                  </label>
+
+                  <div className="min-w-0 flex-1">
+                    {isVenue ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-bold text-slate-900 text-sm">
+                          {item.name}
+                        </span>
+                        <span className="rounded-full bg-[#B8956A]/15 px-2 py-0.5 text-[10px] font-semibold text-[#8C6D46]">
+                          מקושר למחשבון אולם
+                        </span>
+                      </div>
+                    ) : (
+                      <input
+                        type="text"
+                        value={item.name}
+                        onChange={(e) =>
+                          updateExpense(item.id, { name: e.target.value })
+                        }
+                        aria-label={`תיאור שירות ${item.name}`}
+                        className="w-full rounded-xl border border-slate-200/80 bg-[#FAF9F6] px-3 py-2 font-bold text-slate-900 focus:border-[#B8956A] focus:bg-white focus:outline-none"
+                      />
+                    )}
+                  </div>
+
+                  {!isVenue && (
+                    <button
+                      type="button"
+                      onClick={() => deleteExpense(item.id)}
+                      aria-label={`מחיקת סעיף ${item.name}`}
+                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Category + Qty + Price */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="col-span-2">
+                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                      קטגוריה
+                    </label>
+                    <select
+                      value={item.category}
+                      disabled={isVenue}
+                      onChange={(e) =>
+                        updateExpense(item.id, {
+                          category: e.target.value as ExpenseCategory,
+                        })
+                      }
+                      className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-[#FAF9F6] px-3 py-2 font-medium text-slate-700 focus:border-[#B8956A] focus:bg-white focus:outline-none disabled:opacity-70"
+                    >
+                      {EXPENSE_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                      כמות
+                    </label>
+                    {isVenue ? (
+                      <div className="flex min-h-[44px] items-center justify-center rounded-xl bg-[#B8956A]/10 text-sm font-bold text-[#8C6D46]">
+                        {qty} מנות
+                      </div>
+                    ) : (
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        value={item.quantity}
+                        onChange={(e) =>
+                          updateExpense(item.id, {
+                            quantity: Math.max(0, Number(e.target.value) || 0),
+                          })
+                        }
+                        dir="ltr"
+                        className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-[#FAF9F6] px-3 py-2 text-center font-bold text-slate-800 focus:border-[#B8956A] focus:bg-white focus:outline-none"
+                      />
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                      מחיר ליחידה (₪)
+                    </label>
+                    {isVenue ? (
+                      <div className="flex min-h-[44px] items-center justify-center rounded-xl bg-[#B8956A]/10 text-sm font-bold text-[#8C6D46]">
+                        {formatILS(unitPrice)}
+                      </div>
+                    ) : (
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        step={50}
+                        value={item.unitPrice}
+                        onChange={(e) =>
+                          updateExpense(item.id, {
+                            unitPrice: Math.max(0, Number(e.target.value) || 0),
+                          })
+                        }
+                        dir="ltr"
+                        className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-[#FAF9F6] px-3 py-2 text-center font-bold text-slate-800 focus:border-[#B8956A] focus:bg-white focus:outline-none"
+                      />
+                    )}
+                  </div>
+                </div>
+
+                {hasVendorDiff && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 border border-amber-200/80 px-3 py-2 text-xs text-amber-800">
+                    <span className="flex items-center gap-1.5 font-medium">
+                      <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
+                      במעקב ספקים סגור על {formatILS(vendorSum)}
+                    </span>
+                    {!isVenue && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateExpense(item.id, {
+                            quantity: 1,
+                            unitPrice: vendorSum,
+                          })
+                        }
+                        className="font-bold underline cursor-pointer"
+                      >
+                        עדכן תקציב
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* Card Footer Summary */}
+                <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs">
+                  <span className="text-slate-500">
+                    עלות לאורח:{' '}
+                    <strong className="text-slate-700">
+                      {formatILS(perGuest)}
+                    </strong>
+                  </span>
+                  <span className="text-base font-extrabold text-slate-900">
+                    {formatILS(rowTotal)}
+                  </span>
+                </div>
+              </div>
+            );
+          })
+        )}
+
+        {/* Mobile Totals Summary Card */}
+        <div className="rounded-2xl border-2 border-[#E8E4DC] bg-[#FAF9F6] p-4 flex items-center justify-between">
+          <div>
+            <div className="text-xs font-bold text-slate-600">
+              סה״כ הוצאות פעילות
+            </div>
+            <div className="text-xs text-[#8C6D46] font-semibold mt-0.5">
+              {formatILS(metrics.avgCostPerGuest)} ממוצע לאורח
+            </div>
+          </div>
+          <div className="text-xl font-extrabold text-slate-900">
+            {formatILS(metrics.totalExpenses)}
+          </div>
+        </div>
+      </div>
+
+      {/* Desktop Expenses Table */}
+      <div className="hidden md:block rounded-2xl border border-[#E8E4DC] bg-white shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-right border-collapse">
             <thead>

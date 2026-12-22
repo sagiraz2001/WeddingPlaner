@@ -96,7 +96,7 @@ export const DualInput: React.FC<DualInputProps> = ({
         </div>
 
         {/* Synced Manual Numeric Input with clear unit */}
-        <div className="shrink-0 flex items-center rounded-xl border border-slate-200 bg-[#FAF9F6] focus-within:border-[#B8956A] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#B8956A]/20 transition-all overflow-hidden">
+        <div className="shrink-0 flex min-h-[44px] sm:min-h-0 items-center rounded-xl border border-slate-200 bg-[#FAF9F6] focus-within:border-[#B8956A] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#B8956A]/20 transition-all overflow-hidden">
           <input
             type="number"
             inputMode="numeric"
@@ -107,7 +107,7 @@ export const DualInput: React.FC<DualInputProps> = ({
             disabled={disabled}
             aria-label={label}
             dir="ltr"
-            className="w-20 sm:w-24 bg-transparent px-2.5 py-2 text-center text-sm font-extrabold text-slate-900 focus:outline-none"
+            className="w-20 sm:w-24 bg-transparent px-2.5 py-2 text-center text-base sm:text-sm font-extrabold text-slate-900 focus:outline-none"
           />
           {unit && (
             <span className="border-r border-slate-200/80 bg-white/70 px-2.5 py-2 text-xs font-semibold text-slate-500 select-none">
@@ -117,8 +117,8 @@ export const DualInput: React.FC<DualInputProps> = ({
         </div>
       </div>
 
-      {/* Smooth Range Slider */}
-      <div className="pt-0.5">
+      {/* Smooth Touch-Friendly Range Slider */}
+      <div className="flex min-h-[40px] sm:min-h-[28px] items-center">
         <input
           type="range"
           min={min}

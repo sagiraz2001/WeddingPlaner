@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { HelpCircle } from 'lucide-react';
 
 interface InfoTooltipProps {
@@ -12,9 +12,48 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({
 }) => {
   const [hovered, setHovered] = useState(false);
   const [pinned, setPinned] = useState(false);
+  const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
   const wrapperRef = useRef<HTMLSpanElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const tooltipRef = useRef<HTMLSpanElement>(null);
 
   const isOpen = hovered || pinned;
+
+  const updatePosition = useCallback(() => {
+    const btn = buttonRef.current;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const tooltipWidth = Math.min(260, window.innerWidth - 24);
+    const tooltipHeight = tooltipRef.current?.offsetHeight || 76;
+
+    // Center horizontally over button, clamped strictly inside viewport with 12px margin
+    let left = rect.left + rect.width / 2 - tooltipWidth / 2;
+    left = Math.max(12, Math.min(left, window.innerWidth - tooltipWidth - 12));
+
+    // Prefer above button; flip below if near top of viewport
+    let top = rect.top - tooltipHeight - 10;
+    if (top < 12) {
+      top = rect.bottom + 10;
+    }
+
+    setCoords({ top, left });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    updatePosition();
+  }, [isOpen, updatePosition]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleReposition = () => updatePosition();
+    window.addEventListener('resize', handleReposition);
+    window.addEventListener('scroll', handleReposition, true);
+    return () => {
+      window.removeEventListener('resize', handleReposition);
+      window.removeEventListener('scroll', handleReposition, true);
+    };
+  }, [isOpen, updatePosition]);
 
   useEffect(() => {
     if (!pinned) return;
@@ -48,6 +87,7 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({
       onMouseLeave={() => setHovered(false)}
     >
       <button
+        ref={buttonRef}
         type="button"
         onClick={(e) => {
           e.stopPropagation();
@@ -55,18 +95,28 @@ export const InfoTooltip: React.FC<InfoTooltipProps> = ({
         }}
         aria-label={label}
         aria-expanded={isOpen}
-        className="inline-flex h-5 w-5 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-[#B8956A]/15 hover:text-[#8C6D46] focus:outline-none focus:ring-2 focus:ring-[#B8956A]/30 cursor-pointer"
+        className="inline-flex h-8 w-8 sm:h-6 sm:w-6 -my-1.5 sm:my-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-[#B8956A]/15 hover:text-[#8C6D46] focus:outline-none focus:ring-2 focus:ring-[#B8956A]/30 cursor-pointer"
       >
-        <HelpCircle className="h-3.5 w-3.5" />
+        <HelpCircle className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
       </button>
 
       {isOpen && (
         <span
+          ref={tooltipRef}
           role="tooltip"
-          className="absolute bottom-full right-1/2 translate-x-1/2 mb-2 z-50 w-60 sm:w-64 rounded-xl border border-[#E8E4DC] bg-slate-900 px-3.5 py-2.5 text-right text-xs font-normal leading-relaxed text-white shadow-xl pointer-events-auto"
+          style={
+            coords
+              ? {
+                  position: 'fixed',
+                  top: `${coords.top}px`,
+                  left: `${coords.left}px`,
+                  width: `${Math.min(260, window.innerWidth - 24)}px`,
+                }
+              : { position: 'fixed', visibility: 'hidden' }
+          }
+          className="z-50 rounded-xl border border-[#E8E4DC] bg-slate-900 px-3.5 py-2.5 text-right text-xs font-normal leading-relaxed text-white shadow-xl pointer-events-auto"
         >
           {text}
-          <span className="absolute top-full right-1/2 translate-x-1/2 -mt-px border-4 border-transparent border-t-slate-900" />
         </span>
       )}
     </span>
