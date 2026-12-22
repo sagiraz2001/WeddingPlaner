@@ -1,4 +1,19 @@
-import { ExpenseCategory, ExpenseItem, PaymentTimingPreset, VendorItem, VendorStatus, WeddingState } from '../types';
+import {
+  AlcoholDrinkItem,
+  AlcoholState,
+  ExpenseCategory,
+  ExpenseItem,
+  GiftDepositStatus,
+  GiftPaymentMethod,
+  GuestGroup,
+  GuestRsvpStatus,
+  GuestSide,
+  PartyIntensity,
+  PaymentTimingPreset,
+  VendorItem,
+  VendorStatus,
+  WeddingState,
+} from '../types';
 
 export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   'אולם ואוכל',
@@ -29,6 +44,124 @@ export const VENDOR_STATUS_OPTIONS: VendorStatus[] = [
   'סגור',
   'שולם במלואו',
 ];
+
+export const GIFT_PAYMENT_METHODS: GiftPaymentMethod[] = [
+  'מזומן',
+  'צ׳ק',
+  'ביט',
+  'פייבוקס',
+  'העברה בנקאית',
+];
+
+export const GIFT_DEPOSIT_STATUSES: GiftDepositStatus[] = ['ממתין', 'הופקד'];
+
+export const GUEST_SIDES: GuestSide[] = ['חתן', 'כלה', 'משותף'];
+export const GUEST_GROUPS: GuestGroup[] = ['משפחה', 'חברים', 'עבודה', 'אחר'];
+export const GUEST_RSVP_STATUSES: GuestRsvpStatus[] = [
+  'ממתין',
+  'אישר',
+  'לא מגיע',
+  'אולי',
+];
+
+export const PARTY_INTENSITY_PRESETS: Record<
+  PartyIntensity,
+  { label: string; description: string; drinkersPercent: number; multiplier: number }
+> = {
+  רגוע: {
+    label: 'רגוע',
+    description: 'אירוע משפחתי / צהריים עם שתייה קלה',
+    drinkersPercent: 45,
+    multiplier: 0.75,
+  },
+  ממוצע: {
+    label: 'ממוצע',
+    description: 'חתונת ערב ישראלית קלאסית',
+    drinkersPercent: 65,
+    multiplier: 1.0,
+  },
+  'מסיבה חזקה': {
+    label: 'מסיבה חזקה',
+    description: 'הרבה צעירים ורחבה עד השעות הקטנות',
+    drinkersPercent: 85,
+    multiplier: 1.35,
+  },
+};
+
+export const DEFAULT_ALCOHOL_ITEMS: AlcoholDrinkItem[] = [
+  {
+    id: 'alc-vodka',
+    name: 'וודקה (פרימיום)',
+    unitLabel: 'בקבוק 1 ליטר',
+    bottlesPer100Drinkers: 6,
+    customQuantity: null,
+    pricePerUnit: 120,
+  },
+  {
+    id: 'alc-whiskey',
+    name: 'וויסקי',
+    unitLabel: 'בקבוק 700 מ״ל',
+    bottlesPer100Drinkers: 3.5,
+    customQuantity: null,
+    pricePerUnit: 145,
+  },
+  {
+    id: 'alc-arak',
+    name: 'ערק',
+    unitLabel: 'בקבוק 700 מ״ל',
+    bottlesPer100Drinkers: 4,
+    customQuantity: null,
+    pricePerUnit: 65,
+  },
+  {
+    id: 'alc-gin',
+    name: 'ג׳ין',
+    unitLabel: 'בקבוק 700 מ״ל',
+    bottlesPer100Drinkers: 2.5,
+    customQuantity: null,
+    pricePerUnit: 110,
+  },
+  {
+    id: 'alc-tequila',
+    name: 'טקילה',
+    unitLabel: 'בקבוק 700 מ״ל',
+    bottlesPer100Drinkers: 2,
+    customQuantity: null,
+    pricePerUnit: 130,
+  },
+  {
+    id: 'alc-vangogh',
+    name: 'ואן גוך / ליקרים',
+    unitLabel: 'בקבוק 750 מ״ל',
+    bottlesPer100Drinkers: 3,
+    customQuantity: null,
+    pricePerUnit: 135,
+  },
+  {
+    id: 'alc-wine',
+    name: 'יין / קאווה',
+    unitLabel: 'בקבוק 750 מ״ל',
+    bottlesPer100Drinkers: 6,
+    customQuantity: null,
+    pricePerUnit: 45,
+  },
+  {
+    id: 'alc-energy',
+    name: 'משקאות אנרגיה (XL / בלו)',
+    unitLabel: 'ארגז (24 פחיות)',
+    bottlesPer100Drinkers: 3,
+    customQuantity: null,
+    pricePerUnit: 95,
+  },
+];
+
+export function createDefaultAlcoholState(): AlcoholState {
+  return {
+    intensity: 'ממוצע',
+    drinkersPercent: 65,
+    items: DEFAULT_ALCOHOL_ITEMS.map((item) => ({ ...item })),
+  };
+}
 
 export function getDefaultWeddingDate(): string {
   const d = new Date();
@@ -146,6 +279,9 @@ export function createDefaultState(): WeddingState {
     },
     expenses: DEFAULT_EXPENSES.map((item) => ({ ...item })),
     vendors: DEFAULT_VENDORS.map((item) => ({ ...item })),
+    gifts: [],
+    guests: [],
+    alcohol: createDefaultAlcoholState(),
     lastUpdated: new Date().toISOString(),
   };
 }
@@ -178,6 +314,9 @@ export function createBlankState(): WeddingState {
       },
     ],
     vendors: [],
+    gifts: [],
+    guests: [],
+    alcohol: createDefaultAlcoholState(),
     lastUpdated: new Date().toISOString(),
   };
 }

@@ -13,6 +13,7 @@ import {
   Heart,
   HelpCircle,
   LogOut,
+  MessageCircle,
   MoreHorizontal,
   Printer,
   RotateCcw,
@@ -41,6 +42,7 @@ interface HeaderProps {
   onOpenShareCloud: () => void;
   onDisconnectCloud: () => void;
   onOpenOnboarding: () => void;
+  onCopyWhatsAppSummary: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -62,6 +64,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenShareCloud,
   onDisconnectCloud,
   onOpenOnboarding,
+  onCopyWhatsAppSummary,
 }) => {
   const [isEditingName, setIsEditingName] = useState(false);
   const [showToolsMenu, setShowToolsMenu] = useState(false);
@@ -207,13 +210,16 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             </div>
 
-            {/* Compact Wedding Date Picker (single calendar icon) */}
+            {/* Compact Wedding Date Picker (single calendar icon, dead-center vertically) */}
             <div
               title="תאריך החתונה"
               onClick={openDatePicker}
-              className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-[#FAF9F6] px-3 sm:px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:border-[#B8956A]/60 hover:bg-white transition-colors cursor-pointer"
+              className="inline-flex h-11 sm:h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-[#FAF9F6] px-3 sm:px-2.5 text-xs font-medium text-slate-600 hover:border-[#B8956A]/60 hover:bg-white transition-colors cursor-pointer"
             >
-              <Calendar className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-[#B8956A] shrink-0" aria-hidden="true" />
+              <Calendar
+                className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-[#B8956A] shrink-0"
+                aria-hidden="true"
+              />
               <input
                 ref={dateInputRef}
                 type="date"
@@ -222,7 +228,7 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={(e) => e.stopPropagation()}
                 aria-label="תאריך החתונה"
                 dir="ltr"
-                className="wedding-date-input w-[134px] sm:w-[104px] bg-transparent text-base sm:text-xs font-semibold text-slate-800 text-center focus:outline-none cursor-pointer"
+                className="wedding-date-input h-full w-[126px] sm:w-[96px] bg-transparent text-base sm:text-xs font-semibold text-slate-800 leading-none text-center focus:outline-none cursor-pointer"
               />
             </div>
           </div>
@@ -270,6 +276,18 @@ export const Header: React.FC<HeaderProps> = ({
               </>
             )}
 
+            {/* One-Click Copy WhatsApp Summary */}
+            <button
+              type="button"
+              onClick={onCopyWhatsAppSummary}
+              title="העתק סיכום תקציב מעוצב להדבקה בוואטסאפ"
+              className="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs font-bold text-emerald-800 shadow-2xs transition-all hover:bg-emerald-100/80 hover:border-emerald-300 cursor-pointer whitespace-nowrap"
+            >
+              <MessageCircle className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-emerald-600 shrink-0" />
+              <span className="hidden sm:inline">העתק סיכום לוואטסאפ</span>
+              <span className="sm:hidden">וואטסאפ</span>
+            </button>
+
             {/* Permanent "?" How it works button */}
             <button
               type="button"
@@ -304,8 +322,19 @@ export const Header: React.FC<HeaderProps> = ({
                   />
                   <div className="fixed inset-x-4 top-[132px] sm:inset-x-auto sm:top-auto sm:absolute sm:left-0 sm:mt-2 z-30 sm:w-60 rounded-2xl border border-[#E8E4DC] bg-white p-1.5 shadow-xl">
                     <div className="px-3 py-1.5 text-[11px] font-bold text-slate-400">
-                      ייצוא והדפסה
+                      ייצוא, שיתוף והדפסה
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onCopyWhatsAppSummary();
+                        setShowToolsMenu(false);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-right text-xs font-semibold text-emerald-800 hover:bg-emerald-50 cursor-pointer"
+                    >
+                      <MessageCircle className="h-4 w-4 text-emerald-600" />
+                      <span>העתק סיכום לוואטסאפ</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => {

@@ -5,9 +5,12 @@ import {
   setDoc,
   Unsubscribe,
 } from 'firebase/firestore';
-import { createDefaultState } from '../data/defaults';
+import { createDefaultAlcoholState, createDefaultState } from '../data/defaults';
 import {
+  AlcoholState,
   ExpenseItem,
+  GiftItem,
+  GuestItem,
   SimulationParams,
   VendorItem,
   VenueParams,
@@ -34,6 +37,9 @@ export interface FirestoreBudgetDoc {
   venue: VenueParams;
   expenses: ExpenseItem[];
   vendors: VendorItem[];
+  gifts?: GiftItem[];
+  guests?: GuestItem[];
+  alcohol?: AlcoholState;
 }
 
 export function normalizeWeddingCode(raw: string): string {
@@ -104,11 +110,15 @@ export function stateToFirestoreDoc(
     venue: state.venue,
     expenses: state.expenses,
     vendors: state.vendors,
+    gifts: state.gifts,
+    guests: state.guests,
+    alcohol: state.alcohol,
   };
 }
 
 export function firestoreDocToState(docData: FirestoreBudgetDoc): WeddingState {
   const defaults = createDefaultState();
+  const defaultAlcohol = createDefaultAlcoholState();
   return {
     coupleNames: docData.coupleInfo?.coupleNames ?? defaults.coupleNames,
     weddingDate: docData.coupleInfo?.weddingDate ?? defaults.weddingDate,
@@ -125,6 +135,14 @@ export function firestoreDocToState(docData: FirestoreBudgetDoc): WeddingState {
         ? docData.expenses
         : defaults.expenses,
     vendors: Array.isArray(docData.vendors) ? docData.vendors : [],
+    gifts: Array.isArray(docData.gifts) ? docData.gifts : [],
+    guests: Array.isArray(docData.guests) ? docData.guests : [],
+    alcohol:
+      docData.alcohol &&
+      Array.isArray(docData.alcohol.items) &&
+      docData.alcohol.items.length > 0
+        ? { ...defaultAlcohol, ...docData.alcohol }
+        : defaultAlcohol,
     lastUpdated: docData.updatedAt || new Date().toISOString(),
   };
 }

@@ -1,5 +1,6 @@
+import { createDefaultAlcoholState } from '../data/defaults';
 import { ComputedMetrics, WeddingState } from '../types';
-import { getExpenseRowTotal } from './calculations';
+import { formatILS, getDaysUntilWedding, getExpenseRowTotal } from './calculations';
 
 function escapeCsvCell(value: string | number): string {
   const str = String(value ?? '');
@@ -110,9 +111,94 @@ export function parseImportedJSON(fileText: string): WeddingState | null {
     return {
       ...parsed,
       vendors: Array.isArray(parsed.vendors) ? parsed.vendors : [],
+      gifts: Array.isArray(parsed.gifts) ? parsed.gifts : [],
+      guests: Array.isArray(parsed.guests) ? parsed.guests : [],
+      alcohol:
+        parsed.alcohol &&
+        Array.isArray(parsed.alcohol.items) &&
+        parsed.alcohol.items.length > 0
+          ? parsed.alcohol
+          : createDefaultAlcoholState(),
       lastUpdated: new Date().toISOString(),
     };
   } catch {
     return null;
   }
+}
+
+export function buildWhatsAppSummary(
+  state: WeddingState,
+  metrics: ComputedMetrics
+): string {
+  const days = getDaysUntilWedding(state.weddingDate);
+  const dateDisplay = state.weddingDate
+    ? state.weddingDate.split('-').reverse().join('/')
+    : 'טרם נקבע';
+  const countdownText =
+    days === null
+      ? ''
+      : days < 0
+        ? ' (האירוע התקיים! 🎉)'
+        : days === 0
+          ? ' (היום היום הגדול! 💍)'
+          : ` (עוד ${days.toLocaleString('he-IL')} ימים)`;
+
+  const totalAgreed = state.vendors.reduce(
+    (sum, v) => sum + Math.max(0, v.agreedPrice),
+    0
+  );
+  const totalDeposits = state.vendors.reduce(
+    (sum, v) => sum + Math.max(0, v.depositPaid),
+    0
+  );
+  const totalRemaining = state.vendors.reduce(
+    (sum, v) => sum + Math.max(0, v.agreedPrice - v.depositPaid),
+    0
+  );
+  const weddingDayCash = state.vendors
+    .filter((v) => v.paymentTiming === 'יום האירוע')
+    .reduce((sum, v) => sum + Math.max(0, v.agreedPrice - v.depositPaid), 0);
+
+  const profitLabel =
+    metrics.netProfitLoss >= 0 ? '📈 רווח צפוי' : '📉 השלמה נדרשת';
+  const profitValue =
+    metrics.netProfitLoss > 0
+      ? `+${formatILS(metrics.netProfitLoss)}`
+      : formatILS(metrics.netProfitLoss);
+
+  const lines: string[] = [
+    `💍 *סיכום תקציב חתונה — ${state.coupleNames || 'החתונה שלנו'}*`,
+    `📅 תאריך: ${dateDisplay}${countdownText}`,
+    '',
+    `👥 *מוזמנים ונקודת איזון:*`,
+    `• מוזמנים צפויים: ${state.simulation.totalGuests.toLocaleString('he-IL')} (${metrics.envelopesCount.toLocaleString('he-IL')} מעטפות)`,
+    `• נקודת איזון למעטפה: ${formatILS(metrics.breakEvenPerEnvelope)}`,
+    '',
+    `💰 *סיכום פיננסי צפוי:*`,
+    `• הכנסות צפויות: ${formatILS(metrics.totalIncome)}`,
+    `• סה״כ הוצאות: ${formatILS(metrics.totalExpenses)} (${formatILS(metrics.avgCostPerGuest)} לאורח)`,
+    `• ${profitLabel}: ${profitValue}`,
+    '',
+    `🤝 *מצב ספקים ותזרים:*`,
+    `• סה״כ ספקים סגורים: ${formatILS(totalAgreed)}`,
+    `• שולם במקדמות: ${formatILS(totalDeposits)}`,
+    `• יתרה לתשלום: ${formatILS(totalRemaining)}`,
+    `• נדרש לתשלום ביום האירוע: ${formatILS(weddingDayCash)}`,
+  ];
+
+  if (state.gifts.length > 0) {
+    const actualGiftsTotal = state.gifts.reduce(
+      (sum, g) => sum + Math.max(0, g.amount),
+      0
+    );
+    const actualNet = actualGiftsTotal - metrics.totalExpenses;
+    lines.push(
+      '',
+      `🎁 *מתנות בפועל (${state.gifts.length} רשומות):*`,
+      `• סה״כ התקבל בפועל: ${formatILS(actualGiftsTotal)}`,
+      `• מאזן בפועל מול הוצאות: ${actualNet > 0 ? '+' : ''}${formatILS(actualNet)}`
+    );
+  }
+
+  return lines.join('\n');
 }

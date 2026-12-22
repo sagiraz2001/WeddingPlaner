@@ -97,10 +97,45 @@
     -moz-appearance: textfield;
   }
 
-  /* Hide duplicate native calendar icon on custom-styled date inputs */
+  /* Hide duplicate native calendar icon & normalize vertical centering on date inputs */
+  input[type='date'].wedding-date-input {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    padding: 0;
+    margin: 0;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
   input[type='date'].wedding-date-input::-webkit-calendar-picker-indicator {
     display: none;
     -webkit-appearance: none;
+  }
+
+  input[type='date'].wedding-date-input::-webkit-datetime-edit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    margin: 0;
+    line-height: 1;
+  }
+
+  input[type='date'].wedding-date-input::-webkit-datetime-edit-fields-wrapper {
+    display: inline-flex;
+    align-items: center;
+    padding: 0;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
   }
 }
 

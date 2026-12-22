@@ -14,7 +14,64 @@ export type PaymentTimingPreset =
 
 export type VendorStatus = 'בתהליך' | 'סגור' | 'שולם במלואו';
 
-export type ActiveTab = 'simulator' | 'expenses' | 'vendors';
+export type ActiveTab =
+  | 'simulator'
+  | 'expenses'
+  | 'vendors'
+  | 'guests'
+  | 'gifts'
+  | 'alcohol';
+
+export type GiftPaymentMethod =
+  | 'מזומן'
+  | 'צ׳ק'
+  | 'ביט'
+  | 'פייבוקס'
+  | 'העברה בנקאית';
+
+export type GiftDepositStatus = 'הופקד' | 'ממתין';
+
+export interface GiftItem {
+  id: string;
+  guestName: string;
+  sideGroup: string;
+  amount: number;
+  paymentMethod: GiftPaymentMethod;
+  checkNumberOrNotes: string;
+  depositStatus: GiftDepositStatus;
+}
+
+export type GuestSide = 'חתן' | 'כלה' | 'משותף';
+export type GuestGroup = 'משפחה' | 'חברים' | 'עבודה' | 'אחר';
+export type GuestRsvpStatus = 'ממתין' | 'אישר' | 'לא מגיע' | 'אולי';
+
+export interface GuestItem {
+  id: string;
+  fullName: string;
+  side: GuestSide;
+  group: GuestGroup;
+  count: number;
+  rsvpStatus: GuestRsvpStatus;
+  phone: string;
+  notes: string;
+}
+
+export type PartyIntensity = 'רגוע' | 'ממוצע' | 'מסיבה חזקה';
+
+export interface AlcoholDrinkItem {
+  id: string;
+  name: string;
+  unitLabel: string;
+  bottlesPer100Drinkers: number;
+  customQuantity: number | null;
+  pricePerUnit: number;
+}
+
+export interface AlcoholState {
+  intensity: PartyIntensity;
+  drinkersPercent: number;
+  items: AlcoholDrinkItem[];
+}
 
 export interface SimulationParams {
   totalGuests: number;
@@ -42,8 +99,8 @@ export interface ExpenseItem {
 
 export interface VendorItem {
   id: string;
-  expenseItemId: string; // links to an ExpenseItem id (or custom label)
-  expenseLabel: string; // display label of expense item / category
+  expenseItemId: string;
+  expenseLabel: string;
   vendorName: string;
   agreedPrice: number;
   depositPaid: number;
@@ -60,6 +117,9 @@ export interface WeddingState {
   venue: VenueParams;
   expenses: ExpenseItem[];
   vendors: VendorItem[];
+  gifts: GiftItem[];
+  guests: GuestItem[];
+  alcohol: AlcoholState;
   lastUpdated: string;
 }
 

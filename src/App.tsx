@@ -2,11 +2,17 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calculator,
   ClipboardList,
+  Gift,
   ReceiptText,
   Sparkles,
+  Users,
+  Wine,
 } from 'lucide-react';
+import { AlcoholTab } from './components/AlcoholTab';
 import { CloudModalMode, CloudSyncModal } from './components/CloudSyncModal';
 import { ExpensesTab } from './components/ExpensesTab';
+import { GiftsTab } from './components/GiftsTab';
+import { GuestsTab } from './components/GuestsTab';
 import { Header } from './components/Header';
 import { KpiSummaryStrip } from './components/KpiSummaryStrip';
 import { OnboardingModal } from './components/OnboardingModal';
@@ -31,6 +37,7 @@ import {
   verifyCloudSession,
 } from './utils/cloudSync';
 import {
+  buildWhatsAppSummary,
   exportToCSV,
   exportToJSON,
   parseImportedJSON,
@@ -368,6 +375,68 @@ export function App() {
     completeSmartOnboarding(nextState, 'תבנית נקייה (0 ₪) מוכנה למילוי');
   };
 
+  const handleCopyWhatsAppSummary = async () => {
+    const summaryText = buildWhatsAppSummary(state, metrics);
+    try {
+      await navigator.clipboard.writeText(summaryText);
+      showToast('הסיכום הועתק! אפשר להדביק עכשיו בוואטסאפ');
+    } catch {
+      window.prompt('העתיקו את הסיכום להדבקה בוואטסאפ:', summaryText);
+    }
+  };
+
+  const handleSyncConfirmedGuestsToSimulator = (
+    confirmedCount: number,
+    couplesRatio?: number
+  ) => {
+    setState((prev) => ({
+      ...prev,
+      simulation: {
+        ...prev.simulation,
+        totalGuests: confirmedCount,
+        ...(couplesRatio !== undefined ? { couplesRatio } : {}),
+      },
+    }));
+    showToast(
+      `כמות המוזמנים בסימולטור עודכנה ל-${confirmedCount.toLocaleString('he-IL')} מאשרים!`
+    );
+  };
+
+  const handleSyncAlcoholToExpenses = (totalAlcoholCost: number) => {
+    setState((prev) => {
+      const hasAlcoholRow = prev.expenses.some(
+        (e) => e.id === 'exp-alcohol' || e.name.includes('שתייה חריפה')
+      );
+      const nextExpenses = hasAlcoholRow
+        ? prev.expenses.map((e) =>
+            e.id === 'exp-alcohol' || e.name.includes('שתייה חריפה')
+              ? { ...e, quantity: 1, unitPrice: totalAlcoholCost, active: true }
+              : e
+          )
+        : [
+            ...prev.expenses,
+            {
+              id: 'exp-alcohol',
+              name: 'שתייה חריפה לבר',
+              category: 'אולם ואוכל' as const,
+              quantity: 1,
+              unitPrice: totalAlcoholCost,
+              active: true,
+            },
+          ];
+      return { ...prev, expenses: nextExpenses };
+    });
+    showToast('סעיף "שתייה חריפה לבר" עודכן בתקציב ההוצאות!');
+  };
+
+  const currentBudgetAlcoholPrice = useMemo(() => {
+    const row = state.expenses.find(
+      (e) => e.id === 'exp-alcohol' || e.name.includes('שתייה חריפה')
+    );
+    if (!row || !row.active) return 0;
+    return row.quantity * row.unitPrice;
+  }, [state.expenses]);
+
   const tabs: Array<{
     id: ActiveTab;
     label: string;
@@ -377,23 +446,43 @@ export function App() {
   }> = [
     {
       id: 'simulator',
-      label: 'סימולטור הכנסות ותרחישים',
-      shortLabel: 'סימולטור הכנסות',
+      label: 'סימולטור הכנסות',
+      shortLabel: 'סימולטור',
       icon: <Calculator className="h-4 w-4" />,
     },
     {
       id: 'expenses',
-      label: 'טבלת הוצאות ותקציב',
-      shortLabel: 'הוצאות ותקציב',
+      label: 'הוצאות ותקציב',
+      shortLabel: 'הוצאות',
       icon: <ReceiptText className="h-4 w-4" />,
       badge: String(state.expenses.filter((e) => e.active).length),
     },
     {
       id: 'vendors',
-      label: 'מעקב ספקים ותזרים תשלומים',
-      shortLabel: 'ספקים ותשלומים',
+      label: 'ספקים ותשלומים',
+      shortLabel: 'ספקים',
       icon: <ClipboardList className="h-4 w-4" />,
       badge: String(state.vendors.length),
+    },
+    {
+      id: 'guests',
+      label: 'רשימת מוזמנים',
+      shortLabel: 'מוזמנים',
+      icon: <Users className="h-4 w-4" />,
+      badge: state.guests.length > 0 ? String(state.guests.length) : undefined,
+    },
+    {
+      id: 'gifts',
+      label: 'מתנות בפועל',
+      shortLabel: 'מתנות',
+      icon: <Gift className="h-4 w-4" />,
+      badge: state.gifts.length > 0 ? String(state.gifts.length) : undefined,
+    },
+    {
+      id: 'alcohol',
+      label: 'מחשבון אלכוהול',
+      shortLabel: 'אלכוהול',
+      icon: <Wine className="h-4 w-4" />,
     },
   ];
 
@@ -448,6 +537,7 @@ export function App() {
         onOpenShareCloud={() => setCloudModalMode('share')}
         onDisconnectCloud={handleDisconnectCloud}
         onOpenOnboarding={() => setShowHelpGuide(true)}
+        onCopyWhatsAppSummary={handleCopyWhatsAppSummary}
       />
 
       {/* Quick-Start Help Guide Modal (reopenable anytime via "איך זה עובד?") */}
@@ -488,12 +578,12 @@ export function App() {
           totalGuests={state.simulation.totalGuests}
         />
 
-        {/* Navigation Tabs */}
+        {/* Navigation Tabs (scrollable on mobile, 6-col grid on desktop) */}
         <nav
           aria-label="ניווט ראשי"
           className="rounded-2xl border border-[#E8E4DC] bg-white p-1.5 shadow-xs no-print"
         >
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="flex lg:grid lg:grid-cols-6 gap-1.5 overflow-x-auto no-scrollbar">
             {tabs.map((tab) => {
               const active = activeTab === tab.id;
               return (
@@ -501,7 +591,7 @@ export function App() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex min-h-[48px] sm:min-h-[44px] items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-2 sm:px-3 py-2.5 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                  className={`flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl px-3.5 lg:px-2 py-2 text-xs sm:text-[13px] font-bold whitespace-nowrap transition-all cursor-pointer ${
                     active
                       ? 'bg-[#2C3531] text-white shadow-sm'
                       : 'text-slate-600 hover:bg-[#FAF9F6] hover:text-slate-900'
@@ -510,11 +600,11 @@ export function App() {
                   <span className={active ? 'text-[#D8B98E]' : 'text-slate-400'}>
                     {tab.icon}
                   </span>
-                  <span className="hidden md:inline">{tab.label}</span>
-                  <span className="md:hidden">{tab.shortLabel}</span>
+                  <span className="hidden sm:inline">{tab.label}</span>
+                  <span className="sm:hidden">{tab.shortLabel}</span>
                   {tab.badge && (
                     <span
-                      className={`hidden sm:inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                      className={`inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
                         active
                           ? 'bg-white/15 text-white'
                           : 'bg-slate-100 text-slate-600'
@@ -563,6 +653,42 @@ export function App() {
                 setState((prev) => ({ ...prev, vendors }))
               }
               onSyncVendorsToExpenses={handleSyncVendorsToExpenses}
+            />
+          )}
+
+          {activeTab === 'guests' && (
+            <GuestsTab
+              guests={state.guests}
+              coupleNames={state.coupleNames}
+              onGuestsChange={(guests) =>
+                setState((prev) => ({ ...prev, guests }))
+              }
+              onSyncConfirmedToSimulator={handleSyncConfirmedGuestsToSimulator}
+              onNotify={showToast}
+            />
+          )}
+
+          {activeTab === 'gifts' && (
+            <GiftsTab
+              gifts={state.gifts}
+              metrics={metrics}
+              coupleNames={state.coupleNames}
+              onGiftsChange={(gifts) =>
+                setState((prev) => ({ ...prev, gifts }))
+              }
+              onNotify={showToast}
+            />
+          )}
+
+          {activeTab === 'alcohol' && (
+            <AlcoholTab
+              totalGuests={state.simulation.totalGuests}
+              alcohol={state.alcohol}
+              currentBudgetAlcoholPrice={currentBudgetAlcoholPrice}
+              onAlcoholChange={(alcohol) =>
+                setState((prev) => ({ ...prev, alcohol }))
+              }
+              onSyncToExpenses={handleSyncAlcoholToExpenses}
             />
           )}
         </section>
