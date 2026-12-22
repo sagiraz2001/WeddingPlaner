@@ -11,6 +11,10 @@ import { Header } from './components/Header';
 import { KpiSummaryStrip } from './components/KpiSummaryStrip';
 import { OnboardingModal } from './components/OnboardingModal';
 import { SimulatorTab } from './components/SimulatorTab';
+import {
+  OnboardingValues,
+  SmartOnboardingScreen,
+} from './components/SmartOnboardingScreen';
 import { VendorsTab } from './components/VendorsTab';
 import { createBlankState, createDefaultState } from './data/defaults';
 import { ActiveTab, WeddingState } from './types';
@@ -32,32 +36,33 @@ import {
   parseImportedJSON,
 } from './utils/exportUtils';
 import { isFirebaseConfigured } from './utils/firebase';
-import { loadWeddingState, saveWeddingState } from './utils/storage';
+import { loadWeddingState, saveWeddingState, STORAGE_KEY } from './utils/storage';
 
-const ONBOARDING_STORAGE_KEY = 'wedding-budget-onboarding-seen-v1';
+const SMART_ONBOARDING_KEY = 'wedding-budget-smart-onboarding-done-v1';
+
+function shouldShowInitialOnboarding(): boolean {
+  try {
+    // Skip onboarding if user opened a shared cloud link (?code=WED-XXXX)
+    if (getCodeFromUrl()) return false;
+    // Skip if user already completed or dismissed onboarding
+    if (localStorage.getItem(SMART_ONBOARDING_KEY) === 'true') return false;
+    // Skip if returning user already has a saved local budget or cloud session
+    if (localStorage.getItem(STORAGE_KEY)) return false;
+    if (loadCloudSession()) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function App() {
   const [state, setState] = useState<WeddingState>(() => loadWeddingState());
   const [activeTab, setActiveTab] = useState<ActiveTab>('simulator');
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving'>('saved');
-  const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
-    try {
-      // Do not show onboarding if user arrived via a direct ?code= share link
-      if (getCodeFromUrl()) return false;
-      return localStorage.getItem(ONBOARDING_STORAGE_KEY) !== 'true';
-    } catch {
-      return false;
-    }
-  });
-
-  const handleCloseOnboarding = () => {
-    setShowOnboarding(false);
-    try {
-      localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
-    } catch {
-      // Ignore storage errors
-    }
-  };
+  const [showSmartOnboarding, setShowSmartOnboarding] = useState<boolean>(() =>
+    shouldShowInitialOnboarding()
+  );
+  const [showHelpGuide, setShowHelpGuide] = useState<boolean>(false);
 
   // Cloud Sync state
   const [cloudSession, setCloudSession] = useState<CloudSession | null>(() =>
@@ -74,6 +79,7 @@ export function App() {
     `client-${Math.random().toString(36).slice(2, 10)}-${Date.now()}`
   );
   const isApplyingRemoteRef = useRef<boolean>(false);
+  const isFirstAutoSaveRef = useRef<boolean>(true);
 
   const [toast, setToast] = useState<{
     type: 'success' | 'error';
@@ -146,15 +152,20 @@ export function App() {
     };
   }, [cloudSession]);
 
-  // Auto-save to localStorage (fast, 250ms)
+  // Auto-save to localStorage (fast, 250ms) — skip initial mount & smart onboarding
   useEffect(() => {
+    if (showSmartOnboarding) return;
+    if (isFirstAutoSaveRef.current) {
+      isFirstAutoSaveRef.current = false;
+      return;
+    }
     setSaveStatus('saving');
     const timer = setTimeout(() => {
       saveWeddingState({ ...state, lastUpdated: new Date().toISOString() });
       setSaveStatus('saved');
     }, 250);
     return () => clearTimeout(timer);
-  }, [state]);
+  }, [state, showSmartOnboarding]);
 
   // Debounced Cloud Firestore write (600ms) so dragging sliders remains silky smooth
   useEffect(() => {
@@ -206,6 +217,12 @@ export function App() {
     setCloudSession(session);
     setCloudSyncStatus('synced');
     setUrlInviteCode('');
+    try {
+      localStorage.setItem(SMART_ONBOARDING_KEY, 'true');
+    } catch {
+      // Ignore storage errors
+    }
+    setShowSmartOnboarding(false);
     // Clean ?code= from URL after successful join
     const url = new URL(window.location.href);
     if (url.searchParams.has('code')) {
@@ -296,6 +313,61 @@ export function App() {
     return updatedCount;
   };
 
+  const completeSmartOnboarding = (nextState: WeddingState, message: string) => {
+    try {
+      localStorage.setItem(SMART_ONBOARDING_KEY, 'true');
+    } catch {
+      // Ignore storage errors
+    }
+    saveWeddingState(nextState);
+    setState(nextState);
+    setActiveTab('simulator');
+    setShowSmartOnboarding(false);
+    showToast(message);
+  };
+
+  const handleOnboardingBuildWithDefaults = (values: OnboardingValues) => {
+    const base = createDefaultState();
+    const nextState: WeddingState = {
+      ...base,
+      coupleNames: values.coupleNames,
+      weddingDate: values.weddingDate,
+      simulation: {
+        ...base.simulation,
+        totalGuests: values.totalGuests,
+      },
+      venue: {
+        pricePerPlate: values.pricePerPlate,
+        minVenueGuests: values.totalGuests,
+      },
+      lastUpdated: new Date().toISOString(),
+    };
+    completeSmartOnboarding(nextState, 'התקציב הראשוני שלכם מוכן! מזל טוב 💍');
+  };
+
+  const handleOnboardingStartBlank = (values: OnboardingValues) => {
+    const base = createDefaultState();
+    const nextState: WeddingState = {
+      ...base,
+      coupleNames: values.coupleNames,
+      weddingDate: values.weddingDate,
+      simulation: {
+        ...base.simulation,
+        totalGuests: values.totalGuests,
+      },
+      venue: {
+        pricePerPlate: values.pricePerPlate,
+        minVenueGuests: values.totalGuests,
+      },
+      expenses: base.expenses.map((exp) =>
+        exp.isVenue ? exp : { ...exp, unitPrice: 0 }
+      ),
+      vendors: [],
+      lastUpdated: new Date().toISOString(),
+    };
+    completeSmartOnboarding(nextState, 'תבנית נקייה (0 ₪) מוכנה למילוי');
+  };
+
   const tabs: Array<{
     id: ActiveTab;
     label: string;
@@ -324,6 +396,26 @@ export function App() {
       badge: String(state.vendors.length),
     },
   ];
+
+  if (showSmartOnboarding) {
+    return (
+      <>
+        <SmartOnboardingScreen
+          onBuildWithDefaults={handleOnboardingBuildWithDefaults}
+          onStartBlank={handleOnboardingStartBlank}
+          onOpenLoadCloud={() => setCloudModalMode('load')}
+        />
+        <CloudSyncModal
+          mode={cloudModalMode}
+          initialCode={urlInviteCode}
+          activeSession={cloudSession}
+          onClose={() => setCloudModalMode(null)}
+          onCreateCloud={handleCreateCloud}
+          onLoadCloud={handleLoadCloud}
+        />
+      </>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-slate-800 flex flex-col">
@@ -355,11 +447,14 @@ export function App() {
         onOpenLoadCloud={() => setCloudModalMode('load')}
         onOpenShareCloud={() => setCloudModalMode('share')}
         onDisconnectCloud={handleDisconnectCloud}
-        onOpenOnboarding={() => setShowOnboarding(true)}
+        onOpenOnboarding={() => setShowHelpGuide(true)}
       />
 
-      {/* First-time Onboarding & Quick-Start Guide */}
-      <OnboardingModal open={showOnboarding} onClose={handleCloseOnboarding} />
+      {/* Quick-Start Help Guide Modal (reopenable anytime via "איך זה עובד?") */}
+      <OnboardingModal
+        open={showHelpGuide}
+        onClose={() => setShowHelpGuide(false)}
+      />
 
       {/* Cloud Sync Modal */}
       <CloudSyncModal

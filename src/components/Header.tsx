@@ -302,7 +302,7 @@ export const Header: React.FC<HeaderProps> = ({
                     className="fixed inset-0 z-10"
                     onClick={() => setShowToolsMenu(false)}
                   />
-                  <div className="absolute left-0 mt-2 z-20 w-60 rounded-2xl border border-[#E8E4DC] bg-white p-1.5 shadow-xl">
+                  <div className="fixed inset-x-4 top-[132px] sm:inset-x-auto sm:top-auto sm:absolute sm:left-0 sm:mt-2 z-30 sm:w-60 rounded-2xl border border-[#E8E4DC] bg-white p-1.5 shadow-xl">
                     <div className="px-3 py-1.5 text-[11px] font-bold text-slate-400">
                       ייצוא והדפסה
                     </div>
