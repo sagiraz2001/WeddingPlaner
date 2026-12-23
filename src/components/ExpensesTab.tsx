@@ -1,11 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   Building2,
+  ChevronDown,
+  Info,
   PieChart as PieChartIcon,
   Plus,
   Trash2,
-  ArrowLeftRight,
+  Wine,
 } from 'lucide-react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { CATEGORY_COLORS, EXPENSE_CATEGORIES } from '../data/defaults';
@@ -18,6 +21,7 @@ import {
 } from '../types';
 import { formatILS, getExpenseRowTotal } from '../utils/calculations';
 import { DualInput } from './DualInput';
+import { InfoTooltip } from './InfoTooltip';
 
 interface ExpensesTabProps {
   venue: VenueParams;
@@ -27,6 +31,7 @@ interface ExpensesTabProps {
   metrics: ComputedMetrics;
   onVenueChange: (venue: VenueParams) => void;
   onExpensesChange: (expenses: ExpenseItem[]) => void;
+  onOpenAlcoholCalculator: () => void;
 }
 
 export const ExpensesTab: React.FC<ExpensesTabProps> = ({
@@ -37,8 +42,10 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
   metrics,
   onVenueChange,
   onExpensesChange,
+  onOpenAlcoholCalculator,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<ExpenseCategory | 'הכל'>('הכל');
+  const [showReserveSettings, setShowReserveSettings] = useState(false);
 
   // Compute vendor totals mapped by expenseItemId for diff indicator
   const vendorTotalsByExpenseId = useMemo(() => {
@@ -66,7 +73,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
     };
 
     for (const item of expenses) {
-      const total = getExpenseRowTotal(item, metrics.effectivePlates, venue.pricePerPlate);
+      const total = getExpenseRowTotal(item, metrics.venueTotal);
       sums[item.category] = (sums[item.category] || 0) + total;
     }
 
@@ -76,7 +83,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
       color: CATEGORY_COLORS[cat],
       percent: metrics.totalExpenses > 0 ? (sums[cat] / metrics.totalExpenses) * 100 : 0,
     })).filter((d) => d.value > 0);
-  }, [expenses, metrics.effectivePlates, metrics.totalExpenses, venue.pricePerPlate]);
+  }, [expenses, metrics.venueTotal, metrics.totalExpenses]);
 
   const updateExpense = (id: string, patch: Partial<ExpenseItem>) => {
     onExpensesChange(
@@ -121,8 +128,10 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
 
           <div className="rounded-xl bg-white border border-[#E8E4DC] px-4 py-2.5 text-left shadow-2xs">
             <div className="text-[11px] font-medium text-slate-500">
-              {metrics.effectivePlates.toLocaleString('he-IL')} מנות ×{' '}
-              {formatILS(venue.pricePerPlate)}
+              {metrics.effectivePlates.toLocaleString('he-IL')} מנות לחיוב
+              {!venue.sameReservePlatePrice && metrics.totalReservePlates > 0
+                ? ` (${venue.minVenueGuests} רגילות + ${metrics.totalReservePlates} רזרבה)`
+                : ` × ${formatILS(venue.pricePerPlate)}`}
             </div>
             <div className="text-xl font-extrabold text-[#8C6D46]">
               {formatILS(metrics.venueTotal)}
@@ -156,6 +165,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
           />
         </div>
 
+        {/* Tier 1 Warning: Below minimum plates */}
         {metrics.isUnderMinGuests && (
           <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-amber-300/80 bg-amber-50 px-4 py-3 text-xs sm:text-sm font-semibold text-amber-900">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
@@ -169,6 +179,192 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
             </span>
           </div>
         )}
+
+        {/* Tier 2 Info: Inside Personal Reserve Quota */}
+        {metrics.venueTier === 'personal_reserve' && (
+          <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-sky-200/90 bg-sky-50/70 px-4 py-3 text-xs sm:text-sm font-semibold text-sky-900">
+            <Info className="h-4 w-4 shrink-0 text-sky-600" />
+            <span>
+              בתוך מכסת הרזרבה האישית — משלמים על{' '}
+              <strong>{metrics.personalReservePlates.toLocaleString('he-IL')}</strong>{' '}
+              מנות רזרבה בלבד (ללא פתיחת שולחן מלא).
+            </span>
+          </div>
+        )}
+
+        {/* Tier 3 Warning: Exceeded Personal Reserve -> Extra Full Tables Opened */}
+        {metrics.venueTier === 'extra_tables' && (
+          <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-orange-300/90 bg-orange-50 px-4 py-3 text-xs sm:text-sm font-semibold text-orange-950">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-orange-600" />
+            <span>
+              שימו לב: חרגתם מהרזרבה האישית ב-
+              <strong>{metrics.overflowGuests.toLocaleString('he-IL')}</strong>{' '}
+              אורחים — נפתחו{' '}
+              <strong>{metrics.openedExtraTables.toLocaleString('he-IL')}</strong>{' '}
+              שולחנות רזרבה מלאים (
+              <strong>{metrics.extraTablePlates.toLocaleString('he-IL')}</strong>{' '}
+              מנות, תוספת של{' '}
+              <strong>{formatILS(metrics.extraTablesCost)}</strong>).
+            </span>
+          </div>
+        )}
+
+        {/* Collapsible Reserve & Extra Table Settings */}
+        <div className="mt-5 border-t border-[#EFECE5] pt-4 no-print">
+          <button
+            type="button"
+            onClick={() => setShowReserveSettings((prev) => !prev)}
+            aria-expanded={showReserveSettings}
+            className="flex w-full min-h-[44px] flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FAF9F6] border border-[#EFECE5] px-3.5 py-2.5 text-right transition-colors hover:border-[#B8956A]/50 cursor-pointer"
+          >
+            <div className="flex items-center gap-2">
+              <ChevronDown
+                className={`h-4 w-4 text-[#8C6D46] transition-transform ${
+                  showReserveSettings ? 'rotate-180' : ''
+                }`}
+              />
+              <span className="text-xs sm:text-sm font-bold text-slate-800">
+                הגדרות רזרבה ופתיחת שולחנות (אופציונלי)
+              </span>
+            </div>
+
+            {!showReserveSettings && (
+              <span className="rounded-full bg-white border border-[#E8E4DC] px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                רזרבה אישית: {venue.personalReserveQuota} | שולחן: {venue.seatsPerTable}{' '}
+                כיסאות
+              </span>
+            )}
+          </button>
+
+          {showReserveSettings && (
+            <div className="mt-3 rounded-2xl border border-[#EFECE5] bg-[#FAF9F6] p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* 1. Personal Reserve Quota */}
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-1">
+                  <label
+                    htmlFor="personal-reserve-quota"
+                    className="text-xs font-bold text-slate-700"
+                  >
+                    מכסת רזרבה אישית (ללא קנס שולחן)
+                  </label>
+                  <InfoTooltip
+                    label="מהי מכסת רזרבה אישית?"
+                    text="כמות אורחים מעבר למינימום שעליהם משלמים פר מנה בלבד, בלי לפתוח שולחן שלם"
+                  />
+                </div>
+                <input
+                  id="personal-reserve-quota"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={200}
+                  value={venue.personalReserveQuota}
+                  onChange={(e) =>
+                    onVenueChange({
+                      ...venue,
+                      personalReserveQuota: Math.max(0, Number(e.target.value) || 0),
+                    })
+                  }
+                  dir="ltr"
+                  className="w-full min-h-[44px] sm:min-h-[38px] rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-center text-base sm:text-sm font-bold text-slate-900 focus:border-[#B8956A] focus:outline-none"
+                />
+              </div>
+
+              {/* 2. Seats Per Table */}
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="seats-per-table"
+                  className="block text-xs font-bold text-slate-700"
+                >
+                  מספר כיסאות בשולחן
+                </label>
+                <div className="flex items-center gap-2">
+                  {[10, 12].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() =>
+                        onVenueChange({ ...venue, seatsPerTable: preset })
+                      }
+                      className={`min-h-[44px] sm:min-h-[38px] px-3.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                        venue.seatsPerTable === preset
+                          ? 'border-[#B8956A] bg-[#B8956A]/15 text-[#7A5C38]'
+                          : 'border-slate-200 bg-white text-slate-600 hover:border-[#B8956A]/50'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                  <input
+                    id="seats-per-table"
+                    type="number"
+                    inputMode="numeric"
+                    min={6}
+                    max={20}
+                    value={venue.seatsPerTable}
+                    onChange={(e) =>
+                      onVenueChange({
+                        ...venue,
+                        seatsPerTable: Math.max(1, Number(e.target.value) || 10),
+                      })
+                    }
+                    dir="ltr"
+                    className="flex-1 min-w-[64px] min-h-[44px] sm:min-h-[38px] rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-center text-base sm:text-sm font-bold text-slate-900 focus:border-[#B8956A] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* 3. Reserve Plate Price */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-700">
+                    מחיר מנה ברזרבה
+                  </span>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={venue.sameReservePlatePrice}
+                      onChange={(e) =>
+                        onVenueChange({
+                          ...venue,
+                          sameReservePlatePrice: e.target.checked,
+                          reservePlatePrice: e.target.checked
+                            ? venue.pricePerPlate
+                            : venue.reservePlatePrice || venue.pricePerPlate,
+                        })
+                      }
+                      className="h-4 w-4 rounded accent-[#B8956A] cursor-pointer"
+                    />
+                    <span>זהה למחיר מנה רגילה</span>
+                  </label>
+                </div>
+
+                {venue.sameReservePlatePrice ? (
+                  <div className="flex min-h-[44px] sm:min-h-[38px] items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white/70 text-xs font-semibold text-slate-500">
+                    {formatILS(venue.pricePerPlate)} (זהה למנה רגילה)
+                  </div>
+                ) : (
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    step={5}
+                    value={venue.reservePlatePrice}
+                    onChange={(e) =>
+                      onVenueChange({
+                        ...venue,
+                        reservePlatePrice: Math.max(0, Number(e.target.value) || 0),
+                      })
+                    }
+                    aria-label="מחיר מנה ברזרבה (₪)"
+                    dir="ltr"
+                    className="w-full min-h-[44px] sm:min-h-[38px] rounded-xl border border-[#B8956A]/60 bg-white px-3 py-1.5 text-center text-base sm:text-sm font-bold text-[#84643E] focus:border-[#B8956A] focus:outline-none"
+                  />
+                )}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Category Filter Bar + Add Button */}
@@ -193,14 +389,25 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={addExpense}
-          className="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 rounded-xl bg-[#B8956A] px-4 py-2.5 sm:py-2 text-xs font-bold text-white shadow-xs transition-all hover:bg-[#9E7C53] cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          הוסף הוצאה חדשה
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenAlcoholCalculator}
+            className="inline-flex min-h-[44px] sm:min-h-0 flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-xl border border-[#B8956A]/45 bg-[#FDFBF7] px-3.5 py-2.5 sm:py-2 text-xs font-bold text-[#84643E] shadow-2xs transition-all hover:bg-[#B8956A]/10 cursor-pointer"
+          >
+            <Wine className="h-4 w-4" />
+            <span>מחשבון אלכוהול</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={addExpense}
+            className="inline-flex min-h-[44px] sm:min-h-0 flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-xl bg-[#B8956A] px-4 py-2.5 sm:py-2 text-xs font-bold text-white shadow-xs transition-all hover:bg-[#9E7C53] cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            <span>הוסף הוצאה חדשה</span>
+          </button>
+        </div>
       </div>
 
       {/* Mobile Expense Cards (shown on < md screens for effortless iPhone UX) */}
@@ -227,11 +434,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
             const isVenue = Boolean(item.isVenue);
             const qty = isVenue ? metrics.effectivePlates : item.quantity;
             const unitPrice = isVenue ? venue.pricePerPlate : item.unitPrice;
-            const rowTotal = getExpenseRowTotal(
-              item,
-              metrics.effectivePlates,
-              venue.pricePerPlate
-            );
+            const rowTotal = getExpenseRowTotal(item, metrics.venueTotal);
             const perGuest = totalGuests > 0 ? rowTotal / totalGuests : 0;
             const vendorSum = vendorTotalsByExpenseId[item.id];
             const hasVendorDiff =
@@ -472,11 +675,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
                 const isVenue = Boolean(item.isVenue);
                 const qty = isVenue ? metrics.effectivePlates : item.quantity;
                 const unitPrice = isVenue ? venue.pricePerPlate : item.unitPrice;
-                const rowTotal = getExpenseRowTotal(
-                  item,
-                  metrics.effectivePlates,
-                  venue.pricePerPlate
-                );
+                const rowTotal = getExpenseRowTotal(item, metrics.venueTotal);
                 const perGuest = totalGuests > 0 ? rowTotal / totalGuests : 0;
                 const vendorSum = vendorTotalsByExpenseId[item.id];
                 const hasVendorDiff =
@@ -527,6 +726,17 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
                             }
                             className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 font-medium text-slate-800 hover:border-slate-200 focus:border-[#B8956A] focus:bg-white focus:outline-none"
                           />
+                        )}
+
+                        {(item.id === 'exp-alcohol' || item.name.includes('שתייה חריפה')) && (
+                          <button
+                            type="button"
+                            onClick={onOpenAlcoholCalculator}
+                            className="inline-flex items-center gap-1 self-start px-2 text-[11px] font-bold text-[#84643E] hover:underline cursor-pointer no-print"
+                          >
+                            <Wine className="h-3 w-3" />
+                            חשב כמויות במחשבון אלכוהול
+                          </button>
                         )}
 
                         {hasVendorDiff && (

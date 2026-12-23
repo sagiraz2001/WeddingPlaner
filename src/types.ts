@@ -19,8 +19,7 @@ export type ActiveTab =
   | 'expenses'
   | 'vendors'
   | 'guests'
-  | 'gifts'
-  | 'alcohol';
+  | 'gifts';
 
 export type GiftPaymentMethod =
   | 'מזומן'
@@ -85,6 +84,10 @@ export interface SimulationParams {
 export interface VenueParams {
   pricePerPlate: number;
   minVenueGuests: number;
+  personalReserveQuota: number;
+  seatsPerTable: number;
+  sameReservePlatePrice: boolean;
+  reservePlatePrice: number;
 }
 
 export interface ExpenseItem {
@@ -135,6 +138,14 @@ export interface ComputedMetrics {
   effectivePlates: number;
   venueTotal: number;
   isUnderMinGuests: boolean;
+  venueTier: 'below_or_equal_min' | 'personal_reserve' | 'extra_tables';
+  effectiveReservePrice: number;
+  personalReservePlates: number;
+  overflowGuests: number;
+  openedExtraTables: number;
+  extraTablePlates: number;
+  extraTablesCost: number;
+  totalReservePlates: number;
   totalExpenses: number;
   avgCostPerGuest: number;
   netProfitLoss: number;

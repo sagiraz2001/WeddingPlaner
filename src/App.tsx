@@ -6,7 +6,7 @@ import {
   ReceiptText,
   Sparkles,
   Users,
-  Wine,
+  X,
 } from 'lucide-react';
 import { AlcoholTab } from './components/AlcoholTab';
 import { CloudModalMode, CloudSyncModal } from './components/CloudSyncModal';
@@ -70,6 +70,7 @@ export function App() {
     shouldShowInitialOnboarding()
   );
   const [showHelpGuide, setShowHelpGuide] = useState<boolean>(false);
+  const [showAlcoholModal, setShowAlcoholModal] = useState<boolean>(false);
 
   // Cloud Sync state
   const [cloudSession, setCloudSession] = useState<CloudSession | null>(() =>
@@ -344,8 +345,10 @@ export function App() {
         totalGuests: values.totalGuests,
       },
       venue: {
+        ...base.venue,
         pricePerPlate: values.pricePerPlate,
         minVenueGuests: values.totalGuests,
+        reservePlatePrice: values.pricePerPlate,
       },
       lastUpdated: new Date().toISOString(),
     };
@@ -363,8 +366,10 @@ export function App() {
         totalGuests: values.totalGuests,
       },
       venue: {
+        ...base.venue,
         pricePerPlate: values.pricePerPlate,
         minVenueGuests: values.totalGuests,
+        reservePlatePrice: values.pricePerPlate,
       },
       expenses: base.expenses.map((exp) =>
         exp.isVenue ? exp : { ...exp, unitPrice: 0 }
@@ -426,6 +431,7 @@ export function App() {
           ];
       return { ...prev, expenses: nextExpenses };
     });
+    setShowAlcoholModal(false);
     showToast('סעיף "שתייה חריפה לבר" עודכן בתקציב ההוצאות!');
   };
 
@@ -477,12 +483,6 @@ export function App() {
       shortLabel: 'מתנות',
       icon: <Gift className="h-4 w-4" />,
       badge: state.gifts.length > 0 ? String(state.gifts.length) : undefined,
-    },
-    {
-      id: 'alcohol',
-      label: 'מחשבון אלכוהול',
-      shortLabel: 'אלכוהול',
-      icon: <Wine className="h-4 w-4" />,
     },
   ];
 
@@ -578,12 +578,12 @@ export function App() {
           totalGuests={state.simulation.totalGuests}
         />
 
-        {/* Navigation Tabs (scrollable on mobile, 6-col grid on desktop) */}
+        {/* Navigation Tabs (clean 5-tab bar: scrollable on mobile, 5-col grid on desktop) */}
         <nav
           aria-label="ניווט ראשי"
           className="rounded-2xl border border-[#E8E4DC] bg-white p-1.5 shadow-xs no-print"
         >
-          <div className="flex lg:grid lg:grid-cols-6 gap-1.5 overflow-x-auto no-scrollbar">
+          <div className="flex lg:grid lg:grid-cols-5 gap-1.5 overflow-x-auto no-scrollbar">
             {tabs.map((tab) => {
               const active = activeTab === tab.id;
               return (
@@ -642,6 +642,7 @@ export function App() {
               onExpensesChange={(expenses) =>
                 setState((prev) => ({ ...prev, expenses }))
               }
+              onOpenAlcoholCalculator={() => setShowAlcoholModal(true)}
             />
           )}
 
@@ -679,19 +680,46 @@ export function App() {
               onNotify={showToast}
             />
           )}
-
-          {activeTab === 'alcohol' && (
-            <AlcoholTab
-              totalGuests={state.simulation.totalGuests}
-              alcohol={state.alcohol}
-              currentBudgetAlcoholPrice={currentBudgetAlcoholPrice}
-              onAlcoholChange={(alcohol) =>
-                setState((prev) => ({ ...prev, alcohol }))
-              }
-              onSyncToExpenses={handleSyncAlcoholToExpenses}
-            />
-          )}
         </section>
+
+        {/* Alcohol Calculator Modal (accessible from Expenses tab) */}
+        {showAlcoholModal && (
+          <div
+            className="fixed inset-0 z-50 flex min-h-[100dvh] items-center justify-center bg-slate-900/45 backdrop-blur-xs px-3 sm:px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] no-print"
+            onClick={() => setShowAlcoholModal(false)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="מחשבון אלכוהול אוטומטי"
+              className="relative w-full max-w-4xl rounded-3xl border border-[#E8E4DC] bg-[#FAF9F6] p-4 sm:p-6 shadow-2xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-4">
+                <span className="text-xs font-bold text-[#84643E] bg-[#B8956A]/12 rounded-full px-3 py-1">
+                  מחשבון עזר לתקציב הבר
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowAlcoholModal(false)}
+                  aria-label="סגירת מחשבון אלכוהול"
+                  className="inline-flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-500 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <AlcoholTab
+                totalGuests={state.simulation.totalGuests}
+                alcohol={state.alcohol}
+                currentBudgetAlcoholPrice={currentBudgetAlcoholPrice}
+                onAlcoholChange={(alcohol) =>
+                  setState((prev) => ({ ...prev, alcohol }))
+                }
+                onSyncToExpenses={handleSyncAlcoholToExpenses}
+              />
+            </div>
+          </div>
+        )}
       </main>
 
       <footer className="mt-10 border-t border-[#E8E4DC] bg-white/70 py-5 text-center text-xs text-slate-500 no-print">

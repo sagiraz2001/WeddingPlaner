@@ -276,6 +276,10 @@ export function createDefaultState(): WeddingState {
     venue: {
       pricePerPlate: 235,
       minVenueGuests: 250,
+      personalReserveQuota: 30,
+      seatsPerTable: 10,
+      sameReservePlatePrice: true,
+      reservePlatePrice: 235,
     },
     expenses: DEFAULT_EXPENSES.map((item) => ({ ...item })),
     vendors: DEFAULT_VENDORS.map((item) => ({ ...item })),
@@ -301,6 +305,10 @@ export function createBlankState(): WeddingState {
     venue: {
       pricePerPlate: 235,
       minVenueGuests: 250,
+      personalReserveQuota: 30,
+      seatsPerTable: 10,
+      sameReservePlatePrice: true,
+      reservePlatePrice: 235,
     },
     expenses: [
       {

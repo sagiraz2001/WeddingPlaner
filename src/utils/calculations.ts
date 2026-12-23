@@ -1,4 +1,4 @@
-import { ComputedMetrics, ExpenseItem, WeddingState } from '../types';
+import type { ComputedMetrics, ExpenseItem, WeddingState } from '../types';
 
 /**
  * Matches Excel: EVEN(ROUND(TotalGuests * CouplesRatio, 0)), capped at TotalGuests
@@ -15,12 +15,11 @@ export function computeCoupleGuests(totalGuests: number, couplesRatioPercent: nu
 
 export function getExpenseRowTotal(
   item: ExpenseItem,
-  effectivePlates: number,
-  pricePerPlate: number
+  venueTotal: number
 ): number {
   if (!item.active) return 0;
   if (item.isVenue) {
-    return effectivePlates * pricePerPlate;
+    return venueTotal;
   }
   return Math.max(0, item.quantity) * Math.max(0, item.unitPrice);
 }
@@ -42,12 +41,55 @@ export function computeWeddingMetrics(state: WeddingState): ComputedMetrics {
 
   const totalIncome = couplesIncome + singlesIncome + effectiveFamilyContribution;
 
-  const effectivePlates = Math.max(Math.max(0, venue.minVenueGuests), totalGuests);
-  const venueTotal = effectivePlates * Math.max(0, venue.pricePerPlate);
-  const isUnderMinGuests = totalGuests < venue.minVenueGuests;
+  // 3-Tier Venue Reserve & Extra Table Opening Logic
+  const minGuests = Math.max(0, venue.minVenueGuests);
+  const basePrice = Math.max(0, venue.pricePerPlate);
+  const personalReserveQuota = Math.max(0, venue.personalReserveQuota ?? 30);
+  const seatsPerTable = Math.max(1, Math.round(venue.seatsPerTable ?? 10));
+  const sameReservePlatePrice = venue.sameReservePlatePrice ?? true;
+  const effectiveReservePrice = sameReservePlatePrice
+    ? basePrice
+    : Math.max(0, venue.reservePlatePrice ?? basePrice);
+
+  let venueTier: ComputedMetrics['venueTier'] = 'below_or_equal_min';
+  let effectivePlates = minGuests;
+  let venueTotal = minGuests * basePrice;
+  let personalReservePlates = 0;
+  let overflowGuests = 0;
+  let openedExtraTables = 0;
+  let extraTablePlates = 0;
+  let extraTablesCost = 0;
+  let totalReservePlates = 0;
+
+  if (totalGuests <= minGuests) {
+    // Tier 1: At or below minimum venue commitment
+    venueTier = 'below_or_equal_min';
+    effectivePlates = minGuests;
+    venueTotal = minGuests * basePrice;
+  } else if (totalGuests <= minGuests + personalReserveQuota) {
+    // Tier 2: Inside personal reserve quota (pay per plate, no full extra table penalty)
+    venueTier = 'personal_reserve';
+    personalReservePlates = totalGuests - minGuests;
+    totalReservePlates = personalReservePlates;
+    effectivePlates = minGuests + personalReservePlates;
+    venueTotal = minGuests * basePrice + personalReservePlates * effectiveReservePrice;
+  } else {
+    // Tier 3: Exceeded personal reserve -> full extra reserve tables opened
+    venueTier = 'extra_tables';
+    personalReservePlates = personalReserveQuota;
+    overflowGuests = totalGuests - (minGuests + personalReserveQuota);
+    openedExtraTables = Math.ceil(overflowGuests / seatsPerTable);
+    extraTablePlates = openedExtraTables * seatsPerTable;
+    extraTablesCost = extraTablePlates * effectiveReservePrice;
+    totalReservePlates = personalReserveQuota + extraTablePlates;
+    effectivePlates = minGuests + totalReservePlates;
+    venueTotal = minGuests * basePrice + totalReservePlates * effectiveReservePrice;
+  }
+
+  const isUnderMinGuests = totalGuests < minGuests;
 
   const totalExpenses = expenses.reduce((sum, item) => {
-    return sum + getExpenseRowTotal(item, effectivePlates, venue.pricePerPlate);
+    return sum + getExpenseRowTotal(item, venueTotal);
   }, 0);
 
   const avgCostPerGuest = totalGuests > 0 ? totalExpenses / totalGuests : 0;
@@ -68,6 +110,14 @@ export function computeWeddingMetrics(state: WeddingState): ComputedMetrics {
     effectivePlates,
     venueTotal,
     isUnderMinGuests,
+    venueTier,
+    effectiveReservePrice,
+    personalReservePlates,
+    overflowGuests,
+    openedExtraTables,
+    extraTablePlates,
+    extraTablesCost,
+    totalReservePlates,
     totalExpenses,
     avgCostPerGuest,
     netProfitLoss,

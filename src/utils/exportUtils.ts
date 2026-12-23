@@ -1,4 +1,4 @@
-import { createDefaultAlcoholState } from '../data/defaults';
+import { createDefaultAlcoholState, createDefaultState } from '../data/defaults';
 import { ComputedMetrics, WeddingState } from '../types';
 import { formatILS, getDaysUntilWedding, getExpenseRowTotal } from './calculations';
 
@@ -36,7 +36,7 @@ export function exportToCSV(state: WeddingState, metrics: ComputedMetrics): void
   for (const exp of state.expenses) {
     const qty = exp.isVenue ? metrics.effectivePlates : exp.quantity;
     const unitPrice = exp.isVenue ? state.venue.pricePerPlate : exp.unitPrice;
-    const rowTotal = getExpenseRowTotal(exp, metrics.effectivePlates, state.venue.pricePerPlate);
+    const rowTotal = getExpenseRowTotal(exp, metrics.venueTotal);
     const perGuest = state.simulation.totalGuests > 0 ? rowTotal / state.simulation.totalGuests : 0;
     rows.push([
       exp.active ? 'כן' : 'לא',
@@ -108,8 +108,13 @@ export function parseImportedJSON(fileText: string): WeddingState | null {
     ) {
       return null;
     }
+    const defaults = createDefaultState();
     return {
       ...parsed,
+      venue: {
+        ...defaults.venue,
+        ...(parsed.venue || {}),
+      },
       vendors: Array.isArray(parsed.vendors) ? parsed.vendors : [],
       gifts: Array.isArray(parsed.gifts) ? parsed.gifts : [],
       guests: Array.isArray(parsed.guests) ? parsed.guests : [],
